@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="980" viewBox="0 0 1360 980">
+  <defs>
+    <!-- 배경 그리드 패턴 -->
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1e2230" stroke-width="1"/>
+    </pattern>
+    
+    <!-- 상속 (Generalization): 빈 삼각형 화살표 -->
+    <marker id="inherit-arrow" viewBox="0 0 14 14" refX="14" refY="7" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M 0 1 L 14 7 L 0 13 Z" fill="#12151f" stroke="#4cc9f0" stroke-width="1.8"/>
+    </marker>
+
+    <!-- 인터페이스 구현 (Realization): 빈 삼각형 화살표 -->
+    <marker id="realize-arrow" viewBox="0 0 14 14" refX="14" refY="7" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M 0 1 L 14 7 L 0 13 Z" fill="#12151f" stroke="#06d6a0" stroke-width="1.8"/>
+    </marker>
+
+    <!-- 연관 / 의존 (Association / Dependency): 열린 화살표 -->
+    <marker id="assoc-arrow" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 2 1 L 12 6 L 2 11" fill="none" stroke="#a0a8c0" stroke-width="1.8"/>
+    </marker>
+
+    <!-- 합성 (Composition): 채워진 마름모 -->
+    <marker id="comp-diamond" viewBox="0 0 16 12" refX="0" refY="6" markerWidth="14" markerHeight="10" orient="auto">
+      <path d="M 0 6 L 8 1 L 16 6 L 8 11 Z" fill="#ffd166" stroke="#ffd166" stroke-width="1.2"/>
+    </marker>
+
+    <style>
+      .title { font: bold 22px 'Malgun Gothic', 'Segoe UI', sans-serif; fill: #f0f4ff; }
+      .subtitle { font: 13px 'Malgun Gothic', 'Segoe UI', sans-serif; fill: #94a3b8; }
+      .box-bg { fill: #191d2b; stroke-width: 2; rx: 8; ry: 8; }
+      .class-stroke { stroke: #4cc9f0; }
+      .iface-stroke { stroke: #06d6a0; stroke-dasharray: 5,3; }
+      .struct-stroke { stroke: #ffd166; }
+      .highlight-stroke { stroke: #f72585; stroke-width: 2.5; }
+      
+      .header-class { fill: #1f293d; }
+      .header-iface { fill: #13312c; }
+      .header-struct { fill: #332b19; }
+      .header-highlight { fill: #3b172b; }
+
+      .stereotype { font: italic 11px 'Consolas', 'Malgun Gothic', monospace; fill: #94a3b8; }
+      .class-name { font: bold 15px 'Consolas', 'Malgun Gothic', sans-serif; fill: #ffffff; }
+      .member { font: 12px 'Consolas', 'Malgun Gothic', monospace; fill: #cbd5e1; }
+      .member-highlight { font: bold 12px 'Consolas', 'Malgun Gothic', monospace; fill: #ff758f; }
+      .divider { stroke: #2e364f; stroke-width: 1.2; }
+      .legend-text { font: 12px 'Malgun Gothic', sans-serif; fill: #cbd5e1; }
+      .edge-label { font: 11px 'Consolas', 'Malgun Gothic', sans-serif; fill: #94a3b8; }
+    </style>
+  </defs>
+
+  <!-- 전체 배경 -->
+  <rect width="1360" height="980" fill="#12151f"/>
+  <rect width="1360" height="980" fill="url(#grid)"/>
+
+  <!-- 상단 타이틀 & 범례 -->
+  <text x="40" y="42" class="title">2D 플랫포머 클래스 관계도 (UML Class Diagram - Coyote Time 100ms 반영)</text>
+  <text x="40" y="65" class="subtitle">상속(Inheritance), 인터페이스 구현(Realization), 합성(Composition) 및 코요테 타임(100ms) 구조</text>
+
+  <!-- 범례 박스 -->
+  <g transform="translate(880, 20)">
+    <rect x="0" y="0" width="440" height="56" rx="6" fill="#191d2b" stroke="#2e364f" stroke-width="1.5"/>
+    <line x1="15" y1="20" x2="65" y2="20" stroke="#4cc9f0" stroke-width="2" marker-end="url(#inherit-arrow)"/>
+    <text x="75" y="24" class="legend-text">상속 (extends / :)</text>
+
+    <line x1="215" y1="20" x2="265" y2="20" stroke="#06d6a0" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#realize-arrow)"/>
+    <text x="275" y="24" class="legend-text">인터페이스 구현 (implements)</text>
+
+    <line x1="15" y1="42" x2="65" y2="42" stroke="#ffd166" stroke-width="2" marker-start="url(#comp-diamond)" marker-end="url(#assoc-arrow)"/>
+    <text x="75" y="46" class="legend-text">합성 (소유/포함)</text>
+
+    <line x1="215" y1="42" x2="265" y2="42" stroke="#a0a8c0" stroke-width="1.8" stroke-dasharray="4,4" marker-end="url(#assoc-arrow)"/>
+    <text x="275" y="46" class="legend-text">의존 / 참조 (uses)</text>
+  </g>
+
+  <!-- ==================== 1. 인터페이스 계층 (상단) ==================== -->
+  
+  <!-- IUpdatable -->
+  <g transform="translate(40, 105)">
+    <rect width="230" height="95" class="box-bg iface-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 222 0 Q 230 0 230 8 L 230 42 L 0 42 Z" class="header-iface"/>
+    <text x="115" y="16" text-anchor="middle" class="stereotype">&lt;&lt;interface&gt;&gt;</text>
+    <text x="115" y="34" text-anchor="middle" class="class-name" fill="#06d6a0">IUpdatable</text>
+    <line x1="0" y1="42" x2="230" y2="42" class="divider"/>
+    <text x="14" y="65" class="member">+ Update(deltaTime: float): void</text>
+    <text x="14" y="83" class="member">+ IsActive: bool</text>
+  </g>
+
+  <!-- ICollidable -->
+  <g transform="translate(310, 105)">
+    <rect width="240" height="95" class="box-bg iface-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 232 0 Q 240 0 240 8 L 240 42 L 0 42 Z" class="header-iface"/>
+    <text x="120" y="16" text-anchor="middle" class="stereotype">&lt;&lt;interface&gt;&gt;</text>
+    <text x="120" y="34" text-anchor="middle" class="class-name" fill="#06d6a0">ICollidable</text>
+    <line x1="0" y1="42" x2="240" y2="42" class="divider"/>
+    <text x="14" y="65" class="member">+ Bounds: Rect</text>
+    <text x="14" y="83" class="member">+ CheckAABB(other: ICollidable): bool</text>
+  </g>
+
+  <!-- ICoyoteJumpable (코요테 타임 핵심 인터페이스) -->
+  <g transform="translate(590, 105)">
+    <rect width="290" height="115" class="box-bg highlight-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 282 0 Q 290 0 290 8 L 290 42 L 0 42 Z" class="header-highlight"/>
+    <text x="145" y="16" text-anchor="middle" class="stereotype" fill="#ffccd5">&lt;&lt;interface&gt;&gt; Coyote Time Core</text>
+    <text x="145" y="34" text-anchor="middle" class="class-name" fill="#ff758f">ICoyoteJumpable</text>
+    <line x1="0" y1="42" x2="290" y2="42" class="divider"/>
+    <text x="14" y="64" class="member-highlight">+ CoyoteDurationMs: float = 100</text>
+    <text x="14" y="82" class="member-highlight">+ CoyoteTimerMs: float</text>
+    <text x="14" y="100" class="member-highlight">+ CanCoyoteJump(): bool</text>
+  </g>
+
+  <!-- Vector2 (Struct / Utility) -->
+  <g transform="translate(1090, 105)">
+    <rect width="230" height="110" class="box-bg struct-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 222 0 Q 230 0 230 8 L 230 42 L 0 42 Z" class="header-struct"/>
+    <text x="115" y="16" text-anchor="middle" class="stereotype">&lt;&lt;struct / value&gt;&gt;</text>
+    <text x="115" y="34" text-anchor="middle" class="class-name" fill="#ffd166">Vector2</text>
+    <line x1="0" y1="42" x2="230" y2="42" class="divider"/>
+    <text x="14" y="64" class="member">+ X: float</text>
+    <text x="14" y="82" class="member">+ Y: float</text>
+    <text x="14" y="100" class="member">+ Add(v: Vector2): Vector2</text>
+  </g>
+
+  <!-- ==================== 2. 최상위 부모 클래스 (GameObject) & 매니저 ==================== -->
+
+  <!-- GameObject (Abstract Base Class) -->
+  <g transform="translate(220, 275)">
+    <rect width="280" height="155" class="box-bg class-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 272 0 Q 280 0 280 8 L 280 42 L 0 42 Z" class="header-class"/>
+    <text x="140" y="16" text-anchor="middle" class="stereotype">&lt;&lt;abstract&gt;&gt;</text>
+    <text x="140" y="34" text-anchor="middle" class="class-name" fill="#4cc9f0">GameObject</text>
+    <line x1="0" y1="42" x2="280" y2="42" class="divider"/>
+    <text x="14" y="64" class="member">+ Pos: Vector2</text>
+    <text x="14" y="82" class="member">+ Width: float / Height: float</text>
+    <text x="14" y="100" class="member">+ Color: string</text>
+    <line x1="0" y1="110" x2="280" y2="110" class="divider"/>
+    <text x="14" y="130" class="member">+ Draw(ctx, camX): void</text>
+    <text x="14" y="147" class="member">+ CheckAABB(other: ICollidable): bool</text>
+  </g>
+
+  <!-- Game (Main Controller) -->
+  <g transform="translate(980, 275)">
+    <rect width="340" height="190" class="box-bg class-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 332 0 Q 340 0 340 8 L 340 38 L 0 38 Z" class="header-class"/>
+    <text x="170" y="25" text-anchor="middle" class="class-name" fill="#4cc9f0">Game</text>
+    <line x1="0" y1="38" x2="340" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">- player: Player</text>
+    <text x="14" y="76" class="member">- objects: List&lt;GameObject&gt;</text>
+    <text x="14" y="94" class="member">- camera: Camera</text>
+    <text x="14" y="112" class="member">- score: int / lives: int</text>
+    <line x1="0" y1="122" x2="340" y2="122" class="divider"/>
+    <text x="14" y="142" class="member">+ LoadStage(index: int): void</text>
+    <text x="14" y="160" class="member">+ Update(deltaTime: float): void</text>
+    <text x="14" y="178" class="member">+ Draw(): void</text>
+  </g>
+
+  <!-- ==================== 3. 중간 추상 계층 (MovableEntity & StaticObjects) ==================== -->
+
+  <!-- MovableEntity (Abstract) -->
+  <g transform="translate(150, 495)">
+    <rect width="270" height="135" class="box-bg class-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 262 0 Q 270 0 270 8 L 270 42 L 0 42 Z" class="header-class"/>
+    <text x="135" y="16" text-anchor="middle" class="stereotype">&lt;&lt;abstract&gt;&gt;</text>
+    <text x="135" y="34" text-anchor="middle" class="class-name" fill="#4cc9f0">MovableEntity</text>
+    <line x1="0" y1="42" x2="270" y2="42" class="divider"/>
+    <text x="14" y="64" class="member"># Vel: Vector2</text>
+    <text x="14" y="82" class="member"># Speed: float</text>
+    <line x1="0" y1="92" x2="270" y2="92" class="divider"/>
+    <text x="14" y="112" class="member">+ Update(deltaTime: float): void</text>
+    <text x="14" y="128" class="member"># Move(): void</text>
+  </g>
+
+  <!-- Platform / Trap / Item (Static GameObjects) -->
+  <g transform="translate(740, 505)">
+    <rect width="230" height="115" class="box-bg class-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 222 0 Q 230 0 230 8 L 230 38 L 0 38 Z" class="header-class"/>
+    <text x="115" y="25" text-anchor="middle" class="class-name" fill="#4cc9f0">Platform / Trap / Item</text>
+    <line x1="0" y1="38" x2="230" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">+ IsSolid: bool (Platform)</text>
+    <text x="14" y="76" class="member">+ Damage: int (Trap)</text>
+    <text x="14" y="94" class="member">+ Points: int (Item)</text>
+  </g>
+
+  <!-- Camera & InputManager -->
+  <g transform="translate(1040, 520)">
+    <rect width="280" height="125" class="box-bg class-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 272 0 Q 280 0 280 8 L 280 38 L 0 38 Z" class="header-class"/>
+    <text x="140" y="25" text-anchor="middle" class="class-name" fill="#4cc9f0">Camera &amp; InputManager</text>
+    <line x1="0" y1="38" x2="280" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">+ Camera.X: float</text>
+    <text x="14" y="76" class="member">+ Camera.Follow(target: Player): void</text>
+    <text x="14" y="94" class="member">+ InputManager.IsKeyDown(code): bool</text>
+    <text x="14" y="112" class="member">+ InputManager.OnJumpPressed(): void</text>
+  </g>
+
+  <!-- ==================== 4. 구체 클래스 계층 (하단) ==================== -->
+
+  <!-- Player (코요테 타임 핵심 구현체) -->
+  <g transform="translate(40, 700)">
+    <rect width="380" height="245" class="box-bg highlight-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 38 L 0 38 Z" class="header-highlight"/>
+    <text x="190" y="25" text-anchor="middle" class="class-name" fill="#ffffff">Player (Single Jump + Coyote Time)</text>
+    <line x1="0" y1="38" x2="380" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">- jumpForce: float = -11.5</text>
+    <text x="14" y="76" class="member">- gravity: float = 0.55</text>
+    <text x="14" y="94" class="member">- isGrounded: bool</text>
+    <text x="14" y="112" class="member-highlight">+ CoyoteDurationMs: float = 100</text>
+    <text x="14" y="130" class="member-highlight">+ CoyoteTimerMs: float</text>
+    <line x1="0" y1="140" x2="380" y2="140" class="divider"/>
+    <text x="14" y="160" class="member-highlight">+ Jump(): void  // isGrounded || CoyoteTimerMs &gt; 0</text>
+    <text x="14" y="178" class="member-highlight">+ CanCoyoteJump(): bool</text>
+    <text x="14" y="196" class="member-highlight">- UpdateCoyoteTimer(wasGrounded, dt): void</text>
+    <text x="14" y="214" class="member">+ Update(platforms, deltaTime): void</text>
+    <text x="14" y="232" class="member">+ Draw(ctx, camX): void</text>
+  </g>
+
+  <!-- Enemy -->
+  <g transform="translate(455, 725)">
+    <rect width="235" height="145" class="box-bg class-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 227 0 Q 235 0 235 8 L 235 38 L 0 38 Z" class="header-class"/>
+    <text x="117" y="25" text-anchor="middle" class="class-name" fill="#4cc9f0">Enemy</text>
+    <line x1="0" y1="38" x2="235" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">- minX: float / maxX: float</text>
+    <text x="14" y="76" class="member">+ Alive: bool</text>
+    <line x1="0" y1="86" x2="235" y2="86" class="divider"/>
+    <text x="14" y="106" class="member">+ Update(deltaTime: float): void</text>
+    <text x="14" y="124" class="member">+ Stomp(): void</text>
+  </g>
+
+  <!-- MovingPlatform -->
+  <g transform="translate(725, 725)">
+    <rect width="245" height="145" class="box-bg class-stroke"/>
+    <path d="M 0 8 Q 0 0 8 0 L 237 0 Q 245 0 245 8 L 245 38 L 0 38 Z" class="header-class"/>
+    <text x="122" y="25" text-anchor="middle" class="class-name" fill="#4cc9f0">MovingPlatform</text>
+    <line x1="0" y1="38" x2="245" y2="38" class="divider"/>
+    <text x="14" y="58" class="member">- minX: float / maxX: float</text>
+    <text x="14" y="76" class="member">+ CarryPlayer(p: Player): void</text>
+    <line x1="0" y1="86" x2="245" y2="86" class="divider"/>
+    <text x="14" y="106" class="member">+ Update(deltaTime: float): void</text>
+    <text x="14" y="124" class="member">+ ReverseDirection(): void</text>
+  </g>
+
+  <!-- 코요테 타임 동작 흐름 노트 박스 -->
+  <g transform="translate(1010, 700)">
+    <rect width="310" height="215" rx="8" fill="#1e1726" stroke="#f72585" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <text x="16" y="28" font-family="'Malgun Gothic', sans-serif" font-size="14" font-weight="bold" fill="#ff758f">⏱ 코요테 타임 (100ms) 판정 로직</text>
+    <line x1="16" y1="38" x2="294" y2="38" stroke="#4a2538" stroke-width="1"/>
+    <text x="16" y="60" class="member">1. 지면 접촉 중 (isGrounded == true)</text>
+    <text x="26" y="78" class="member" fill="#06d6a0">→ CoyoteTimerMs = 100ms 충전</text>
+    <text x="16" y="102" class="member">2. 발판 끝에서 낙하 시작 (점프 안 함)</text>
+    <text x="26" y="120" class="member" fill="#ffd166">→ 매 프레임 deltaTime(ms)만큼 차감</text>
+    <text x="16" y="144" class="member">3. 점프 키 입력 (Jump() 호출)</text>
+    <text x="26" y="162" class="member" fill="#ff758f">→ isGrounded || CoyoteTimerMs &gt; 0</text>
+    <text x="26" y="180" class="member" fill="#ff758f">   조건 만족 시 단일 점프 실행</text>
+    <text x="26" y="198" class="member">→ 실행 즉시 CoyoteTimerMs = 0 소모</text>
+  </g>
+
+  <!-- ==================== 5. 관계선 (Edges) ==================== -->
+
+  <!-- 1) GameObject -> ICollidable 구현 (Realization) -->
+  <path d="M 380 275 L 380 200" fill="none" stroke="#06d6a0" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#realize-arrow)"/>
+  <text x="388" y="242" class="edge-label" fill="#06d6a0">implements</text>
+
+  <!-- 2) MovableEntity -> IUpdatable 구현 (Realization) -->
+  <path d="M 180 495 L 180 200" fill="none" stroke="#06d6a0" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#realize-arrow)"/>
+  <text x="108" y="340" class="edge-label" fill="#06d6a0">implements</text>
+
+  <!-- 3) Player -> ICoyoteJumpable 구현 (Realization) -->
+  <path d="M 420 715 L 650 715 L 650 220" fill="none" stroke="#f72585" stroke-width="2.2" stroke-dasharray="6,3" marker-end="url(#realize-arrow)"/>
+  <text x="530" y="707" class="edge-label" fill="#ff758f">implements ICoyoteJumpable</text>
+
+  <!-- 4) MovableEntity -> GameObject 상속 (Inheritance) -->
+  <path d="M 285 495 L 285 430" fill="none" stroke="#4cc9f0" stroke-width="2" marker-end="url(#inherit-arrow)"/>
+  <text x="293" y="468" class="edge-label" fill="#4cc9f0">extends</text>
+
+  <!-- 5) Platform/Trap/Item -> GameObject 상속 (Inheritance) -->
+  <path d="M 855 505 L 855 460 L 430 460 L 430 430" fill="none" stroke="#4cc9f0" stroke-width="2" marker-end="url(#inherit-arrow)"/>
+  <text x="640" y="453" class="edge-label" fill="#4cc9f0">extends</text>
+
+  <!-- 6) Player, Enemy, MovingPlatform -> MovableEntity 상속 (Inheritance) -->
+  <!-- 공통 수평 분기선 y=662 -->
+  <line x1="230" y1="662" x2="845" y2="662" stroke="#4cc9f0" stroke-width="2"/>
+  <path d="M 285 662 L 285 630" fill="none" stroke="#4cc9f0" stroke-width="2" marker-end="url(#inherit-arrow)"/>
+  <line x1="230" y1="700" x2="230" y2="662" stroke="#4cc9f0" stroke-width="2"/>
+  <line x1="572" y1="725" x2="572" y2="662" stroke="#4cc9f0" stroke-width="2"/>
+  <line x1="845" y1="725" x2="845" y2="662" stroke="#4cc9f0" stroke-width="2"/>
+  <text x="295" y="652" class="edge-label" fill="#4cc9f0">extends</text>
+
+  <!-- 7) Game -> GameObject 합성 (Composition) -->
+  <path d="M 980 350 L 500 350" fill="none" stroke="#ffd166" stroke-width="2" marker-start="url(#comp-diamond)" marker-end="url(#assoc-arrow)"/>
+  <text x="720" y="342" class="edge-label" fill="#ffd166">1 : * manages</text>
+
+  <!-- 8) Game -> Camera & InputManager 합성 (Composition) -->
+  <path d="M 1180 465 L 1180 520" fill="none" stroke="#ffd166" stroke-width="2" marker-start="url(#comp-diamond)" marker-end="url(#assoc-arrow)"/>
+
+  <!-- 9) GameObject -> Vector2 의존 (Uses) -->
+  <path d="M 500 295 L 1150 295 L 1150 215" fill="none" stroke="#a0a8c0" stroke-width="1.6" stroke-dasharray="4,4" marker-end="url(#assoc-arrow)"/>
+  <text x="930" y="288" class="edge-label">uses (Pos / Vel)</text>
+
+</svg>
