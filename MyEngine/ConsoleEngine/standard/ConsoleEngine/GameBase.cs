@@ -12,8 +12,21 @@ public abstract class GameBase
     private readonly int _frameMs;
     private readonly FrameStats _frameStats = new FrameStats();   // 프레임 전체 (대기 포함)
     private readonly FrameStats _workStats = new FrameStats();    // 일한 시간 (대기 빼고)
-
+    private readonly InputState _keyboard = new InputState();     // v0.4.0
+    private readonly KeyMap _keys = new KeyMap();                 // v0.4.0
     private bool _quitRequested;
+
+    /// <summary>이번 프레임에 눌린 키. Update에서 물어본다. (v0.4.0)</summary>
+    protected InputState Keyboard
+    {
+        get { return _keyboard; }
+    }
+
+    /// <summary>키 → 명령 표. 묶인 키는 Input 대신 명령이 처리한다. (v0.4.0)</summary>
+    protected KeyMap Keys
+    {
+        get { return _keys; }
+    }
 
     protected GameBase(int width, int height, int framesPerSecond = 20)
     {
@@ -33,8 +46,13 @@ public abstract class GameBase
         while (true)
         {
             watch.Restart();
-            while (Console.KeyAvailable)           // ① 입력: 쌓인 키를 모두
-                Input(Console.ReadKey(true).Key);
+            _keyboard.BeginFrame();                    // ① 입력: 지난 프레임 키를 비우고
+            while (Console.KeyAvailable)
+            {
+                ConsoleKey key = Console.ReadKey(true).Key;
+                _keyboard.Add(key);                    // 기록하고
+                if (!_keys.Handle(key)) Input(key);    // 명령이 없으면 Input으로
+            }
             if (_quitRequested) break;
             Update(deltaTime);                     // ② 갱신
             _screen.Clear();                       // ③ 렌더링
@@ -74,7 +92,7 @@ public abstract class GameBase
 
     /// <summary>키가 눌릴 때마다 엔진이 부른다. 한 프레임에 여러 번 올 수 있다.</summary>
     /// <param name="key">눌린 키. 예: ConsoleKey.LeftArrow</param>
-    protected abstract void Input(ConsoleKey key);
+    protected virtual void Input(ConsoleKey key) { }
 
     /// <summary>매 프레임 한 번. 게임 상태(위치·점수·충돌)를 바꾼다.</summary>
     /// <param name="deltaTime">한 프레임의 시간(초). 기본 0.05</param>
