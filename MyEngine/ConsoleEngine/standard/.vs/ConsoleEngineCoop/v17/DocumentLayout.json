@@ -3,84 +3,80 @@
   "WorkspaceRootPath": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\screen.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\screen.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\scenemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\scenemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\pocketmonconsole\\scenes\\shopscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|solutionrelative:pocketmonconsole\\scenes\\shopscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\scenegame.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\scenegame.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\pocketmonconsole\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|solutionrelative:pocketmonconsole\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\pocketmonconsole\\scenes\\resultscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|solutionrelative:pocketmonconsole\\scenes\\resultscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\pocketmonconsole\\scenes\\fieldscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|solutionrelative:pocketmonconsole\\scenes\\fieldscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\pocketmonconsole\\scenes\\battlescene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|solutionrelative:pocketmonconsole\\scenes\\battlescene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\pocketmonconsole\\scenes\\titlescene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|solutionrelative:pocketmonconsole\\scenes\\titlescene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\scene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\scene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\pocketmonconsole\\pocketmonconsole.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
+      "RelativeMoniker": "D:0:0:{E98402E8-51C0-137E-0C60-05BEC94BBB66}|PocketMonConsole\\PocketMonConsole.csproj|solutionrelative:pocketmonconsole\\pocketmonconsole.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{669F9B2B-7B23-463C-94E5-C7983203A7B4}|PlatGame\\PlatGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\platgame\\player.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{669F9B2B-7B23-463C-94E5-C7983203A7B4}|PlatGame\\PlatGame.csproj|solutionrelative:platgame\\player.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\playscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\playscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
       "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\engineinfo.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\engineinfo.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\dodgegame.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\dodgegame.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\keymap.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\keymap.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\inputstate.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\inputstate.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\gamebase.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\gamebase.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
       "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\commands.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\commands.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\dodgegame.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
-      "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\dodgegame.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
+      "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\resultscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\resultscene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{D0635375-FE24-4BC8-B1F7-18E7F7186A17}|InputTests\\InputTests.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\inputtests\\unittest1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{D0635375-FE24-4BC8-B1F7-18E7F7186A17}|InputTests\\InputTests.csproj|solutionrelative:inputtests\\unittest1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\pausescene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\pausescene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\consoleengine.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
-      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\consoleengine.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
+      "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\titlescene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\titlescene.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
-      "AbsoluteMoniker": "D:0:0:{D0635375-FE24-4BC8-B1F7-18E7F7186A17}|InputTests\\InputTests.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\inputtests\\inputtests.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
-      "RelativeMoniker": "D:0:0:{D0635375-FE24-4BC8-B1F7-18E7F7186A17}|InputTests\\InputTests.csproj|solutionrelative:inputtests\\inputtests.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\icommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\icommand.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\consoleengine\\framestats.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{BEB6E50F-2830-4F45-A04C-E3E85E191C7F}|ConsoleEngine\\ConsoleEngine.csproj|solutionrelative:consoleengine\\framestats.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{84F4072D-D3B7-4989-A787-46D0D9CBEC50}|FrameStatsTests\\FrameStatsTests.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\framestatstests\\unittest1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{84F4072D-D3B7-4989-A787-46D0D9CBEC50}|FrameStatsTests\\FrameStatsTests.csproj|solutionrelative:framestatstests\\unittest1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{84F4072D-D3B7-4989-A787-46D0D9CBEC50}|FrameStatsTests\\FrameStatsTests.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\framestatstests\\framestatstests.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
-      "RelativeMoniker": "D:0:0:{84F4072D-D3B7-4989-A787-46D0D9CBEC50}|FrameStatsTests\\FrameStatsTests.csproj|solutionrelative:framestatstests\\framestatstests.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{2D47B7A4-FEEF-4BC0-92BB-77B1937B69D8}|ScreenTests\\ScreenTests.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\screentests\\screentests.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
-      "RelativeMoniker": "D:0:0:{2D47B7A4-FEEF-4BC0-92BB-77B1937B69D8}|ScreenTests\\ScreenTests.csproj|solutionrelative:screentests\\screentests.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{2D47B7A4-FEEF-4BC0-92BB-77B1937B69D8}|ScreenTests\\ScreenTests.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\screentests\\unittest1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{2D47B7A4-FEEF-4BC0-92BB-77B1937B69D8}|ScreenTests\\ScreenTests.csproj|solutionrelative:screentests\\unittest1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{509777C3-5255-4480-BB15-70EC715D17DA}|MyGame\\MyGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\mygame\\mygame.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
-      "RelativeMoniker": "D:0:0:{509777C3-5255-4480-BB15-70EC715D17DA}|MyGame\\MyGame.csproj|solutionrelative:mygame\\mygame.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{509777C3-5255-4480-BB15-70EC715D17DA}|MyGame\\MyGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\mygame\\mygame.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{509777C3-5255-4480-BB15-70EC715D17DA}|MyGame\\MyGame.csproj|solutionrelative:mygame\\mygame.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+      "AbsoluteMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|c:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@csharpcourse\\myengine\\consoleengine\\standard\\dodgegame\\arena.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{5874E9B1-63A0-472C-9A05-6D16190C7D2F}|DodgeGame\\DodgeGame.csproj|solutionrelative:dodgegame\\arena.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     }
   ],
   "DocumentGroupContainers": [
@@ -94,244 +90,244 @@
           "Children": [
             {
               "$type": "Document",
-              "DocumentIndex": 10,
-              "Title": "InputTests.csproj",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\InputTests\\InputTests.csproj",
-              "RelativeDocumentMoniker": "InputTests\\InputTests.csproj",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\InputTests\\InputTests.csproj",
-              "RelativeToolTip": "InputTests\\InputTests.csproj",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAABEAAABHAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
-              "WhenOpened": "2026-12-01T09:24:54.446Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 8,
-              "Title": "UnitTest1.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\InputTests\\UnitTest1.cs",
-              "RelativeDocumentMoniker": "InputTests\\UnitTest1.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\InputTests\\UnitTest1.cs",
-              "RelativeToolTip": "InputTests\\UnitTest1.cs",
-              "ViewState": "AgIAADcAAAAAAAAAAAAAAEsAAAAAAAAAAAAAAA==",
+              "DocumentIndex": 5,
+              "Title": "FieldScene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\FieldScene.cs",
+              "RelativeDocumentMoniker": "PocketMonConsole\\Scenes\\FieldScene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\FieldScene.cs",
+              "RelativeToolTip": "PocketMonConsole\\Scenes\\FieldScene.cs",
+              "ViewState": "AgIAADwAAAAAAAAAAAAywEwAAAAFAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-01T09:24:24.037Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 3,
-              "Title": "KeyMap.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\KeyMap.cs",
-              "RelativeDocumentMoniker": "ConsoleEngine\\KeyMap.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\KeyMap.cs",
-              "RelativeToolTip": "ConsoleEngine\\KeyMap.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-01T09:18:34.013Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 4,
-              "Title": "InputState.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\InputState.cs",
-              "RelativeDocumentMoniker": "ConsoleEngine\\InputState.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\InputState.cs",
-              "RelativeToolTip": "ConsoleEngine\\InputState.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAMAAAAGAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-01T09:17:01.983Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 11,
-              "Title": "ICommand.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\ICommand.cs",
-              "RelativeDocumentMoniker": "ConsoleEngine\\ICommand.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\ICommand.cs",
-              "RelativeToolTip": "ConsoleEngine\\ICommand.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-01T09:15:38.928Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 2,
-              "Title": "DodgeGame.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\DodgeGame.cs",
-              "RelativeDocumentMoniker": "DodgeGame\\DodgeGame.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\DodgeGame.cs",
-              "RelativeToolTip": "DodgeGame\\DodgeGame.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAFcAAAAFAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-30T09:25:32.459Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 15,
-              "Title": "ScreenTests.csproj",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ScreenTests\\ScreenTests.csproj",
-              "RelativeDocumentMoniker": "ScreenTests\\ScreenTests.csproj",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ScreenTests\\ScreenTests.csproj",
-              "RelativeToolTip": "ScreenTests\\ScreenTests.csproj",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAABkAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
-              "WhenOpened": "2026-11-30T09:19:01.711Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 17,
-              "Title": "UnitTest1.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ScreenTests\\UnitTest1.cs",
-              "RelativeDocumentMoniker": "ScreenTests\\UnitTest1.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ScreenTests\\UnitTest1.cs",
-              "RelativeToolTip": "ScreenTests\\UnitTest1.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAACEAAAAFAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-30T09:18:12.449Z"
+              "WhenOpened": "2026-12-02T10:12:25.357Z",
+              "EditorCaption": ""
             },
             {
               "$type": "Document",
               "DocumentIndex": 1,
-              "Title": "EngineInfo.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\EngineInfo.cs",
-              "RelativeDocumentMoniker": "ConsoleEngine\\EngineInfo.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\EngineInfo.cs",
-              "RelativeToolTip": "ConsoleEngine\\EngineInfo.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAoAAAAuAAAAAAAAAA==",
+              "Title": "ShopScene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\ShopScene.cs",
+              "RelativeDocumentMoniker": "PocketMonConsole\\Scenes\\ShopScene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\ShopScene.cs",
+              "RelativeToolTip": "PocketMonConsole\\Scenes\\ShopScene.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAgAAAAuAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-30T09:14:16.406Z"
+              "WhenOpened": "2026-12-02T10:12:14.253Z",
+              "EditorCaption": ""
             },
             {
               "$type": "Document",
-              "DocumentIndex": 5,
-              "Title": "GameBase.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\GameBase.cs",
-              "RelativeDocumentMoniker": "ConsoleEngine\\GameBase.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\GameBase.cs",
-              "RelativeToolTip": "ConsoleEngine\\GameBase.cs",
-              "ViewState": "AgIAAEkAAAAAAAAAAAAAAE0AAAAkAAAAAAAAAA==",
+              "DocumentIndex": 7,
+              "Title": "TitleScene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\TitleScene.cs",
+              "RelativeDocumentMoniker": "PocketMonConsole\\Scenes\\TitleScene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\TitleScene.cs",
+              "RelativeToolTip": "PocketMonConsole\\Scenes\\TitleScene.cs",
+              "ViewState": "AgIAABcAAAAAAAAAAIAywCYAAAAFAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-30T09:13:25.836Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 9,
-              "Title": "ConsoleEngine.csproj",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\ConsoleEngine.csproj",
-              "RelativeDocumentMoniker": "ConsoleEngine\\ConsoleEngine.csproj",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\ConsoleEngine.csproj",
-              "RelativeToolTip": "ConsoleEngine\\ConsoleEngine.csproj",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
-              "WhenOpened": "2026-11-30T09:13:02.924Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 0,
-              "Title": "Screen.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\Screen.cs",
-              "RelativeDocumentMoniker": "ConsoleEngine\\Screen.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\Screen.cs",
-              "RelativeToolTip": "ConsoleEngine\\Screen.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAABEAAAAQAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-30T09:20:33.868Z",
+              "WhenOpened": "2026-12-02T10:12:04.973Z",
               "EditorCaption": ""
             },
             {
               "$type": "Document",
               "DocumentIndex": 6,
-              "Title": "Commands.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\Commands.cs",
-              "RelativeDocumentMoniker": "DodgeGame\\Commands.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\Commands.cs",
-              "RelativeToolTip": "DodgeGame\\Commands.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAUAAAAeAAAAAAAAAA==",
+              "Title": "BattleScene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\BattleScene.cs",
+              "RelativeDocumentMoniker": "PocketMonConsole\\Scenes\\BattleScene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\BattleScene.cs",
+              "RelativeToolTip": "PocketMonConsole\\Scenes\\BattleScene.cs",
+              "ViewState": "AgIAAFwAAAAAAAAAAAAiwG8AAAAFAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-12-01T09:29:37.306Z"
+              "WhenOpened": "2026-12-02T10:10:51.172Z",
+              "EditorCaption": ""
             },
             {
               "$type": "Document",
-              "DocumentIndex": 7,
-              "Title": "DodgeGame.csproj",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\DodgeGame.csproj",
-              "RelativeDocumentMoniker": "DodgeGame\\DodgeGame.csproj",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\DodgeGame.csproj",
-              "RelativeToolTip": "DodgeGame\\DodgeGame.csproj",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
-              "WhenOpened": "2026-11-30T09:08:48.751Z"
+              "DocumentIndex": 10,
+              "Title": "Player.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PlatGame\\Player.cs",
+              "RelativeDocumentMoniker": "PlatGame\\Player.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PlatGame\\Player.cs",
+              "RelativeToolTip": "PlatGame\\Player.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:22:14.25Z",
+              "EditorCaption": ""
             },
             {
               "$type": "Document",
-              "DocumentIndex": 16,
+              "DocumentIndex": 12,
+              "Title": "EngineInfo.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\EngineInfo.cs",
+              "RelativeDocumentMoniker": "ConsoleEngine\\EngineInfo.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\EngineInfo.cs",
+              "RelativeToolTip": "ConsoleEngine\\EngineInfo.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAoAAAAqAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:18:00.474Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 13,
               "Title": "Program.cs",
               "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\Program.cs",
               "RelativeDocumentMoniker": "DodgeGame\\Program.cs",
               "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\Program.cs",
               "RelativeToolTip": "DodgeGame\\Program.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAUAAAALAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-30T09:25:35.251Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 18,
-              "Title": "MyGame.csproj",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\MyGame\\MyGame.csproj",
-              "RelativeDocumentMoniker": "MyGame\\MyGame.csproj",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\MyGame\\MyGame.csproj",
-              "RelativeToolTip": "MyGame\\MyGame.csproj",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAgAAAAtAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
-              "WhenOpened": "2026-11-30T09:13:14.546Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 13,
-              "Title": "UnitTest1.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\FrameStatsTests\\UnitTest1.cs",
-              "RelativeDocumentMoniker": "FrameStatsTests\\UnitTest1.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\FrameStatsTests\\UnitTest1.cs",
-              "RelativeToolTip": "FrameStatsTests\\UnitTest1.cs",
-              "ViewState": "AgIAAAcAAAAAAAAAAAA7wC0AAAAFAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-30T10:04:07.687Z"
-            },
-            {
-              "$type": "Document",
-              "DocumentIndex": 12,
-              "Title": "FrameStats.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\FrameStats.cs",
-              "RelativeDocumentMoniker": "ConsoleEngine\\FrameStats.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\FrameStats.cs",
-              "RelativeToolTip": "ConsoleEngine\\FrameStats.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAC4AAAABAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-30T09:58:34.36Z"
+              "WhenOpened": "2026-12-02T09:16:17.266Z"
             },
             {
               "$type": "Document",
               "DocumentIndex": 14,
-              "Title": "FrameStatsTests.csproj",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\FrameStatsTests\\FrameStatsTests.csproj",
-              "RelativeDocumentMoniker": "FrameStatsTests\\FrameStatsTests.csproj",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\FrameStatsTests\\FrameStatsTests.csproj",
-              "RelativeToolTip": "FrameStatsTests\\FrameStatsTests.csproj",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
-              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
-              "WhenOpened": "2026-11-30T10:04:23.739Z"
+              "Title": "Commands.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\Commands.cs",
+              "RelativeDocumentMoniker": "DodgeGame\\Commands.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\Commands.cs",
+              "RelativeToolTip": "DodgeGame\\Commands.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAUAAAAmAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:15:54.643Z"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 19,
-              "Title": "MyGame.cs",
-              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\MyGame\\MyGame.cs",
-              "RelativeDocumentMoniker": "MyGame\\MyGame.cs",
-              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\MyGame\\MyGame.cs",
-              "RelativeToolTip": "MyGame\\MyGame.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "DocumentIndex": 15,
+              "Title": "ResultScene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\ResultScene.cs",
+              "RelativeDocumentMoniker": "DodgeGame\\ResultScene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\ResultScene.cs",
+              "RelativeToolTip": "DodgeGame\\ResultScene.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA0AAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-30T09:08:47.302Z"
+              "WhenOpened": "2026-12-02T09:14:39.188Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 16,
+              "Title": "PauseScene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\PauseScene.cs",
+              "RelativeDocumentMoniker": "DodgeGame\\PauseScene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\PauseScene.cs",
+              "RelativeToolTip": "DodgeGame\\PauseScene.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABMAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:14:30.862Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "SceneGame.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\SceneGame.cs",
+              "RelativeDocumentMoniker": "ConsoleEngine\\SceneGame.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\SceneGame.cs",
+              "RelativeToolTip": "ConsoleEngine\\SceneGame.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAcAAAALAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:09:07.022Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "SceneManager.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\SceneManager.cs",
+              "RelativeDocumentMoniker": "ConsoleEngine\\SceneManager.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\SceneManager.cs",
+              "RelativeToolTip": "ConsoleEngine\\SceneManager.cs",
+              "ViewState": "AgIAADIAAAAAAAAAAAA7wAYAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:07:40.663Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "Program.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Program.cs",
+              "RelativeDocumentMoniker": "PocketMonConsole\\Program.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Program.cs",
+              "RelativeToolTip": "PocketMonConsole\\Program.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAMAAAAYAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T10:13:34.798Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "ResultScene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\ResultScene.cs",
+              "RelativeDocumentMoniker": "PocketMonConsole\\Scenes\\ResultScene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\Scenes\\ResultScene.cs",
+              "RelativeToolTip": "PocketMonConsole\\Scenes\\ResultScene.cs",
+              "ViewState": "AgIAABIAAAAAAAAAAAAywCQAAAAFAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T10:13:14.677Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 11,
+              "Title": "PlayScene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\PlayScene.cs",
+              "RelativeDocumentMoniker": "DodgeGame\\PlayScene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\PlayScene.cs",
+              "RelativeToolTip": "DodgeGame\\PlayScene.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAcAAAA2AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:14:23.902Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 17,
+              "Title": "TitleScene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\TitleScene.cs",
+              "RelativeDocumentMoniker": "DodgeGame\\TitleScene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\TitleScene.cs",
+              "RelativeToolTip": "DodgeGame\\TitleScene.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABQAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:14:14.829Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
+              "Title": "Scene.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\Scene.cs",
+              "RelativeDocumentMoniker": "ConsoleEngine\\Scene.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\ConsoleEngine\\Scene.cs",
+              "RelativeToolTip": "ConsoleEngine\\Scene.cs",
+              "ViewState": "AgIAAAMAAAAAAAAAAMBAwBIAAAAxAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:06:29.624Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 9,
+              "Title": "PocketMonConsole",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\PocketMonConsole.csproj",
+              "RelativeDocumentMoniker": "PocketMonConsole\\PocketMonConsole.csproj",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\PocketMonConsole\\PocketMonConsole.csproj",
+              "RelativeToolTip": "PocketMonConsole\\PocketMonConsole.csproj",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAsAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
+              "WhenOpened": "2026-12-02T10:11:04.755Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 18,
+              "Title": "Arena.cs",
+              "DocumentMoniker": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\Arena.cs",
+              "RelativeDocumentMoniker": "DodgeGame\\Arena.cs",
+              "ToolTip": "C:\\\uAC8C\uC784\uAC1C\uBC1C\uACC4\uC88C\uC81C\\@CSharpCourse\\MyEngine\\ConsoleEngine\\standard\\DodgeGame\\Arena.cs",
+              "RelativeToolTip": "DodgeGame\\Arena.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAUAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-02T09:13:58.469Z"
             }
           ]
         }

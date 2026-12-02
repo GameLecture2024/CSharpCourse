@@ -20,7 +20,7 @@
 | 2026-11-30 | 테트리스 게임 분석| [AvoidGame실습](./docs/게임개발개념라이브러리/게임루프&아키텍처/게임루프/AviodGame/AvoidGame_Prompt.md) | 
 | 2026-12-01 | 플랫포머 게임 분석| [코요테 점프](./docs/게임분석실습/플랫포머/template/game-analysis.md) | 
 | 2026-12-01 | 콘솔 엔진 | [인풋기능 추가]() | TODO.ConsoleEngine Readme.md 통합 
-
+| 2026-12-02 | 장면 전환 | [포켓몬스터 분석](./docs/게임분석실습/포켓몬스터/template/game-analysis.md) | 
 ## 바로가기
 ![flowchart](assets/game_loop_flowchart.svg)
 | 문서 | 무엇이 있나요 |
