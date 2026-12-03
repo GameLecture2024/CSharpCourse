@@ -8,6 +8,9 @@ public abstract class Scene
 
     /// <summary>이 장면만의 키 → 명령 표.</summary>
     protected KeyMap Keys { get; } = new KeyMap();
+    
+    /// <summary>이 장면의 오브젝트들.
+    public World World { get; } = new World();
 
     /// <summary>스택에 올라올 때 한 번.</summary>
     public virtual void Enter() { }
@@ -18,9 +21,11 @@ public abstract class Scene
     /// <summary>Keys에 묶이지 않은 키. 맨 위 장면만 받는다.</summary>
     public virtual void Input(ConsoleKey key) { }
 
-    public abstract void Update(float deltaTime);
+    /// <summary>장면의 규칙 (생성·점수·전환). 오브젝트 갱신은 World가 따로 한다. (v0.6.0: abstract → virtual)</summary>
+    public virtual void Update(float deltaTime) { }
 
-    public abstract void Render(Screen screen);
+    /// <summary>오브젝트 위에 덧그릴 것 (점수·안내 글). (v0.6.0: abstract → virtual)</summary>
+    public virtual void Render(Screen screen) { }
     // 전환은 바로 하지 않고 요청만 남긴다. 이번 프레임의 Update가 끝나면 SceneManager가 처리한다.
     protected void ChangeTo(Scene next)
     {

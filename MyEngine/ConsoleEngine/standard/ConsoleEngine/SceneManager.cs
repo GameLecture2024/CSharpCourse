@@ -45,14 +45,18 @@ public class SceneManager
     {
         Scene? top = Current;
         if (top == null) return;
-        top.Update(deltaTime);
-        ApplyRequest(top);                 // 입력·갱신 중에 받은 요청을 이제 처리
+        top.Update(deltaTime);             // 장면의 규칙 (새 오브젝트 Add 등)
+        top.World.Update(deltaTime);       // 오브젝트들 (v0.6.0)
+        ApplyRequest(top);
     }
     public void Render(Screen screen)
     {
         Scene[] scenes = _stack.ToArray();             // [0]이 맨 위
         for (int i = scenes.Length - 1; i >= 0; i--)   // 맨 아래부터 그려야 위 장면이 덮는다
-            scenes[i].Render(screen);
+        {
+            scenes[i].World.Render(screen);    // 오브젝트 먼저 (v0.6.0)
+            scenes[i].Render(screen);          // 그 위에 글자
+        }
     }
 
     private void ApplyRequest(Scene scene)
