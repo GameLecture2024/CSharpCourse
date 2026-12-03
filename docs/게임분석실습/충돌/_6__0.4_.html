@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Rhythm Fighting Game v5</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #090b12;
+    color: #fff;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #hud {
+    position: fixed;
+    top: 16px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hp-box {
+    width: 34%;
+    background: rgba(12, 16, 28, 0.78);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px;
+    padding: 10px 14px;
+    backdrop-filter: blur(6px);
+  }
+  .hp-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+  .bar-bg {
+    width: 100%;
+    height: 14px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 100%;
+    transition: width 0.12s ease-out;
+  }
+  #player-bar { background: linear-gradient(90deg, #00c6ff, #0072ff); }
+  #ai-bar { background: linear-gradient(90deg, #ff416c, #ff4b2b); }
+
+  #center-hud {
+    text-align: center;
+    background: rgba(12, 16, 28, 0.75);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px;
+    padding: 8px 18px;
+  }
+  #bpm-badge { font-size: 12px; color: #ffd166; font-weight: 700; }
+  #combo-text { font-size: 20px; font-weight: 900; color: #4cc9f0; margin-top: 2px; }
+  #ai-state-badge {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 4px;
+    display: inline-block;
+    background: rgba(255,255,255,0.12);
+  }
+
+  #rhythm-bar-wrap {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 340px;
+    text-align: center;
+    pointer-events: none;
+    z-index: 10;
+  }
+  #rhythm-track {
+    position: relative;
+    width: 100%;
+    height: 22px;
+    background: rgba(15, 20, 35, 0.85);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 11px;
+    overflow: hidden;
+  }
+  #beat-target {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 36px;
+    height: 36px;
+    border: 3px solid #ffd166;
+    border-radius: 50%;
+    box-shadow: 0 0 12px rgba(255, 209, 102, 0.8);
+  }
+  .pulse-dot {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #4cc9f0;
+    transform: translate(-50%, -50%);
+  }
+  #rhythm-label {
+    font-size: 11px;
+    color: #cbd5e1;
+    margin-top: 5px;
+    letter-spacing: 0.6px;
+  }
+
+  .pad-panel {
+    position: fixed;
+    bottom: 18px;
+    background: rgba(12, 16, 28, 0.78);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px;
+    padding: 10px;
+    z-index: 10;
+    backdrop-filter: blur(5px);
+  }
+  #atk-panel { left: 18px; }
+  #def-panel { right: 18px; }
+  .pad-title {
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+    margin-bottom: 6px;
+    letter-spacing: 0.5px;
+  }
+  .pad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    gap: 5px;
+  }
+  .key-btn {
+    height: 38px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.07);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.06s, background 0.1s;
+  }
+  .key-btn span { font-size: 9px; opacity: 0.75; }
+  .key-btn:active, .key-btn.active-atk {
+    background: #00b4d8;
+    color: #000;
+    transform: scale(0.94);
+  }
+  .key-btn.active-def {
+    background: #06d6a0;
+    color: #000;
+    transform: scale(0.94);
+  }
+  .key-btn.warn-def {
+    background: #ff2a5f;
+    border-color: #ffd166;
+    animation: blink 0.15s infinite alternate;
+  }
+  @keyframes blink {
+    from { transform: scale(1); }
+    to { transform: scale(1.06); }
+  }
+
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 9, 18, 0.88);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    text-align: center;
+    padding: 20px;
+  }
+  #overlay h1 {
+    font-size: 36px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    background: linear-gradient(90deg, #4cc9f0, #ffd166, #ff4d6d);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+  #overlay p {
+    max-width: 540px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #cbd5e1;
+    margin-bottom: 20px;
+  }
+  .bpm-choices {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .start-btn {
+    padding: 12px 22px;
+    font-size: 15px;
+    font-weight: 800;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: linear-gradient(135deg, #00b4d8, #0077b6);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(0, 180, 216, 0.4);
+    transition: transform 0.12s;
+  }
+  .start-btn:hover { transform: translateY(-2px); }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hp-box">
+    <div class="hp-header">
+      <span>PLAYER</span>
+      <span id="player-hp-text">100 / 100</span>
+    </div>
+    <div class="bar-bg"><div id="player-bar" class="bar-fill"></div></div>
+  </div>
+
+  <div id="center-hud">
+    <div id="bpm-badge">128 BPM | TELEGRAPH 0.4s</div>
+    <div id="combo-text">0 COMBO</div>
+    <div id="ai-state-badge">AI: READY</div>
+  </div>
+
+  <div class="hp-box">
+    <div class="hp-header">
+      <span>RIVAL AI</span>
+      <span id="ai-hp-text">150 / 150</span>
+    </div>
+    <div class="bar-bg"><div id="ai-bar" class="bar-fill"></div></div>
+  </div>
+</div>
+
+<div id="rhythm-bar-wrap">
+  <div id="rhythm-track">
+    <div id="beat-target"></div>
+    <div id="dot-left" class="pulse-dot"></div>
+    <div id="dot-right" class="pulse-dot"></div>
+  </div>
+  <div id="rhythm-label">박자에 맞춰 공격 [QWE / ASD / ZXC] · 공격 타이밍 0.5초 내 방어 [789 / 456 / 123]</div>
+</div>
+
+<div id="atk-panel" class="pad-panel">
+  <div class="pad-title" style="color:#4cc9f0;">ATTACK (공격)</div>
+  <div class="pad-grid" id="atk-grid"></div>
+</div>
+
+<div id="def-panel" class="pad-panel">
+  <div class="pad-title" style="color:#06d6a0;">DEFEND (방어)</div>
+  <div class="pad-grid" id="def-grid"></div>
+</div>
+
+<div id="overlay">
+  <h1 id="overlay-title">3D RHYTHM FIGHTER</h1>
+  <p id="overlay-desc">
+    • <b>공격 (QWE / ASD / ZXC)</b>: 하단 중앙 박자에 맞춰 타격 시 <b>BEAT HIT</b> 크리티컬!<br>
+    • <b>AI 방어 & 회피</b>: AI가 <b>가드(50% 빈도)</b> 중이면 방어되며, <b>자세를 낮추면</b> 상단 공격을 회피합니다.<br>
+    • <b>방어 (789 / 456 / 123 또는 클릭)</b>: <b>0.4초간</b> 붉은 궤적 예고 후 공격이 들어옵니다. 공격 타이밍 <b>±0.5초</b> 내에 해당 부위 방어 키를 누르세요!
+  </p>
+  <div class="bpm-choices">
+    <button class="start-btn" onclick="startGame(115)">115 BPM (NORMAL)</button>
+    <button class="start-btn" onclick="startGame(128)">128 BPM (HARD)</button>
+    <button class="start-btn" onclick="startGame(142)">142 BPM (EXTREME)</button>
+  </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// 9 Zones: 0..8
+// 0: 상단 좌, 1: 상단 중, 2: 상단 우
+// 3: 중단 좌, 4: 중단 중, 5: 중단 우
+// 6: 하단 좌, 7: 하단 중, 8: 하단 우
+const ZONES = [
+  { id: 0, name: '상단 좌', row: 0, col: -1, atkKey: 'Q', defKey: '7' },
+  { id: 1, name: '상단 중', row: 0, col:  0, atkKey: 'W', defKey: '8' },
+  { id: 2, name: '상단 우', row: 0, col:  1, atkKey: 'E', defKey: '9' },
+  { id: 3, name: '중단 좌', row: 1, col: -1, atkKey: 'A', defKey: '4' },
+  { id: 4, name: '중단 중', row: 1, col:  0, atkKey: 'S', defKey: '5' },
+  { id: 5, name: '중단 우', row: 1, col:  1, atkKey: 'D', defKey: '6' },
+  { id: 6, name: '하단 좌', row: 2, col: -1, atkKey: 'Z', defKey: '1' },
+  { id: 7, name: '하단 중', row: 2, col:  0, atkKey: 'X', defKey: '2' },
+  { id: 8, name: '하단 우', row: 2, col:  1, atkKey: 'C', defKey: '3' },
+];
+
+const ATK_MAP = {
+  'KeyQ': 0, 'KeyW': 1, 'KeyE': 2,
+  'KeyA': 3, 'KeyS': 4, 'KeyD': 5,
+  'KeyZ': 6, 'KeyX': 7, 'KeyC': 8
+};
+
+// Support Numpad, Top Digits, and NumLock-off Navigation keys
+const DEF_CODE_MAP = {
+  'Numpad7': 0, 'Digit7': 0, 'Home': 0,
+  'Numpad8': 1, 'Digit8': 1, 'ArrowUp': 1,
+  'Numpad9': 2, 'Digit9': 2, 'PageUp': 2,
+  'Numpad4': 3, 'Digit4': 3, 'ArrowLeft': 3,
+  'Numpad5': 4, 'Digit5': 4, 'Clear': 4,
+  'Numpad6': 5, 'Digit6': 5, 'ArrowRight': 5,
+  'Numpad1': 6, 'Digit1': 6, 'End': 6,
+  'Numpad2': 7, 'Digit2': 7, 'ArrowDown': 7,
+  'Numpad3': 8, 'Digit3': 8, 'PageDown': 8
+};
+
+const DEF_KEY_MAP = {
+  '7': 0, '8': 1, '9': 2,
+  '4': 3, '5': 4, '6': 5,
+  '1': 6, '2': 7, '3': 8
+};
+
+// Build HUD keypads
+const atkGrid = document.getElementById('atk-grid');
+const defGrid = document.getElementById('def-grid');
+const atkBtns = [];
+const defBtns = [];
+
+ZONES.forEach(z => {
+  const ab = document.createElement('button');
+  ab.className = 'key-btn';
+  ab.innerHTML = `${z.atkKey}<span>${z.name}</span>`;
+  ab.onmousedown = () => handlePlayerAttack(z.id);
+  atkGrid.appendChild(ab);
+  atkBtns.push(ab);
+
+  const db = document.createElement('button');
+  db.className = 'key-btn';
+  db.innerHTML = `${z.defKey}<span>${z.name}</span>`;
+  db.onmousedown = () => handlePlayerDefend(z.id);
+  defGrid.appendChild(db);
+  defBtns.push(db);
+});
+
+// Web Audio Synthesizer & Rhythm Engine
+let audioCtx = null;
+let isRunning = false;
+let bpm = 128;
+let beatInterval = 60 / 128;
+let startTime = 0;
+let nextBeatIndex = 0;
+
+// Game State
+const TELEGRAPH_DURATION = 0.4; // 0.4 seconds telegraph
+const DEFEND_WINDOW = 0.5;      // ±0.5 seconds defend window
+
+let playerHP = 100;
+let aiHP = 150;
+let maxAiHP = 150;
+let combo = 0;
+
+// AI State: 'idle' | 'guard' | 'crouch' | 'windup'
+let aiState = 'idle';
+let aiStateUntil = 0;
+let nextDecisionBeat = 2;
+
+// Active AI Attack object
+let activeAttack = null;
+// Recent resolved attack for late defend grace (+0.5s after impact)
+let recentAttack = null;
+
+// Visual Feedback Effects
+let floatingTexts = [];
+let hitParticles = [];
+let playerPunchAnim = null;
+let playerShieldAnim = null;
+let screenShake = 0;
+let beatPulse = 0;
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, type, duration, gainVal, time = audioCtx.currentTime, slideTo = null) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, time);
+  if (slideTo) {
+    osc.frequency.exponentialRampToValueAtTime(slideTo, time + duration);
+  }
+  gain.gain.setValueAtTime(gainVal, time);
+  gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(time);
+  osc.stop(time + duration);
+}
+
+function playBeatSound(beatNum, time) {
+  // Kick on every beat
+  playTone(135, 'sine', 0.16, 0.38, time, 42);
+  // Snare on 2 & 4
+  if (beatNum % 2 === 1) {
+    playTone(220, 'triangle', 0.11, 0.18, time, 90);
+  }
+  // Bassline synth
+  const bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+  const note = bassNotes[beatNum % bassNotes.length];
+  playTone(note, 'sawtooth', 0.18, 0.08, time);
+}
+
+function playTelegraphSound(time) {
+  playTone(680, 'sine', 0.12, 0.16, time, 980);
+}
+
+function playHitSound(isCrit) {
+  const t = audioCtx.currentTime;
+  playTone(isCrit ? 190 : 140, 'square', 0.14, 0.25, t, 45);
+  if (isCrit) playTone(580, 'triangle', 0.18, 0.22, t, 880);
+}
+
+function playBlockSound() {
+  const t = audioCtx.currentTime;
+  playTone(420, 'triangle', 0.14, 0.26, t, 640);
+  playTone(840, 'sine', 0.16, 0.2, t);
+}
+
+function playDamageSound() {
+  const t = audioCtx.currentTime;
+  playTone(95, 'sawtooth', 0.24, 0.32, t, 35);
+}
+
+function addFloatingText(text, x, y, color, size = 24) {
+  floatingTexts.push({ text, x, y, color, size, alpha: 1, vy: -55 });
+}
+
+function spawnParticles(x, y, color, count = 16) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 80 + Math.random() * 220;
+    hitParticles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      color,
+      life: 0.35 + Math.random() * 0.2
+    });
+  }
+}
+
+function startGame(selectedBpm) {
+  initAudio();
+  bpm = selectedBpm;
+  beatInterval = 60 / bpm;
+  playerHP = 100;
+  aiHP = 150;
+  maxAiHP = 150;
+  combo = 0;
+  aiState = 'idle';
+  aiStateUntil = 0;
+  activeAttack = null;
+  recentAttack = null;
+  floatingTexts = [];
+  hitParticles = [];
+
+  startTime = audioCtx.currentTime + 0.15;
+  nextBeatIndex = 0;
+  nextDecisionBeat = 2;
+
+  document.getElementById('bpm-badge').textContent = `${bpm} BPM | TELEGRAPH ${TELEGRAPH_DURATION}s`;
+  document.getElementById('overlay').style.display = 'none';
+  updateHUD();
+  isRunning = true;
+}
+
+function endGame(playerWon) {
+  isRunning = false;
+  const overlay = document.getElementById('overlay');
+  document.getElementById('overlay-title').textContent = playerWon ? 'VICTORY!' : 'DEFEAT';
+  document.getElementById('overlay-desc').innerHTML = playerWon
+    ? `상대 AI를 쓰러뜨렸습니다! 최종 콤보: <b>${combo} COMBO</b><br>다시 도전하려면 BPM을 선택하세요.`
+    : `상대 AI의 공격에 쓰러졌습니다.<br>0.4초 궤적을 보고 공격 타이밍 ±0.5초 내에 방어 키(789/456/123)를 입력하세요!`;
+  overlay.style.display = 'flex';
+}
+
+function updateHUD() {
+  document.getElementById('player-hp-text').textContent = `${Math.max(0, playerHP)} / 100`;
+  document.getElementById('ai-hp-text').textContent = `${Math.max(0, aiHP)} / ${maxAiHP}`;
+  document.getElementById('player-bar').style.width = `${Math.max(0, playerHP)}%`;
+  document.getElementById('ai-bar').style.width = `${Math.max(0, (aiHP / maxAiHP) * 100)}%`;
+  document.getElementById('combo-text').textContent = `${combo} COMBO`;
+
+  const badge = document.getElementById('ai-state-badge');
+  if (aiState === 'guard') {
+    badge.textContent = 'AI: GUARD ACTIVE (방어 태세)';
+    badge.style.background = 'rgba(255, 209, 102, 0.25)';
+    badge.style.color = '#ffd166';
+  } else if (aiState === 'crouch') {
+    badge.textContent = 'AI: LOW CROUCH (상단 회피)';
+    badge.style.background = 'rgba(76, 201, 240, 0.25)';
+    badge.style.color = '#4cc9f0';
+  } else if (aiState === 'windup') {
+    badge.textContent = 'AI: INCOMING ATTACK!';
+    badge.style.background = 'rgba(255, 42, 95, 0.35)';
+    badge.style.color = '#ff4d6d';
+  } else {
+    badge.textContent = 'AI: OPEN (공격 찬스)';
+    badge.style.background = 'rgba(6, 214, 160, 0.2)';
+    badge.style.color = '#06d6a0';
+  }
+}
+
+function getBeatOffset(now) {
+  const elapsed = now - startTime;
+  const beatFloat = elapsed / beatInterval;
+  const nearest = Math.round(beatFloat);
+  return Math.abs(beatFloat - nearest) * beatInterval;
+}
+
+function flashBtn(btn, cls) {
+  btn.classList.add(cls);
+  setTimeout(() => btn.classList.remove(cls), 140);
+}
+
+function handlePlayerAttack(zoneId) {
+  if (!isRunning) return;
+  const now = audioCtx.currentTime;
+  flashBtn(atkBtns[zoneId], 'active-atk');
+
+  const zone = ZONES[zoneId];
+  const targetPos = getZoneScreenPos(zoneId);
+  playerPunchAnim = { zoneId, time: now, duration: 0.18 };
+
+  // Check AI Guard
+  if (aiState === 'guard') {
+    playBlockSound();
+    addFloatingText('AI GUARDED!', targetPos.x, targetPos.y - 25, '#ffd166', 22);
+    spawnParticles(targetPos.x, targetPos.y, '#ffd166', 10);
+    combo = 0;
+    updateHUD();
+    return;
+  }
+
+  // Check AI Crouch (dodges upper row: 0, 1, 2)
+  if (aiState === 'crouch' && zone.row === 0) {
+    playTone(520, 'sine', 0.12, 0.15, now, 780);
+    addFloatingText('DODGED! (상단 회피)', targetPos.x, targetPos.y - 25, '#4cc9f0', 22);
+    combo = 0;
+    updateHUD();
+    return;
+  }
+
+  // Rhythm accuracy check
+  const offset = getBeatOffset(now);
+  const isOnBeat = offset <= 0.14;
+  const dmg = isOnBeat ? 14 : 7;
+
+  aiHP -= dmg;
+  if (isOnBeat) {
+    combo++;
+    playHitSound(true);
+    addFloatingText(`BEAT HIT! -${dmg}`, targetPos.x, targetPos.y - 30, '#06d6a0', 26);
+    spawnParticles(targetPos.x, targetPos.y, '#06d6a0', 18);
+    screenShake = 6;
+  } else {
+    combo = 0;
+    playHitSound(false);
+    addFloatingText(`OFF-BEAT -${dmg}`, targetPos.x, targetPos.y - 25, '#cbd5e1', 20);
+    spawnParticles(targetPos.x, targetPos.y, '#ffffff', 8);
+  }
+
+  updateHUD();
+  if (aiHP <= 0) {
+    endGame(true);
+  }
+}
+
+function handlePlayerDefend(zoneId) {
+  if (!isRunning) return;
+  const now = audioCtx.currentTime;
+  flashBtn(defBtns[zoneId], 'active-def');
+
+  const pos = getZoneScreenPos(zoneId);
+  playerShieldAnim = { zoneId, time: now, duration: 0.25 };
+
+  // 1) Check currently incoming attack within ±0.5s of impactTime
+  if (activeAttack && !activeAttack.resolved) {
+    const diff = Math.abs(now - activeAttack.impactTime);
+    if (activeAttack.zoneId === zoneId && diff <= DEFEND_WINDOW) {
+      activeAttack.resolved = true;
+      activeAttack = null;
+      aiState = 'idle';
+      combo++;
+      playBlockSound();
+      addFloatingText('GUARD SUCCESS!', pos.x, pos.y - 30, '#06d6a0', 26);
+      spawnParticles(pos.x, pos.y, '#06d6a0', 20);
+      updateHUD();
+      return;
+    }
+  }
+
+  // 2) Check just-landed attack within +0.5s grace window (refund damage if blocked in time)
+  if (recentAttack && !recentAttack.refunded) {
+    const diff = now - recentAttack.impactTime;
+    if (recentAttack.zoneId === zoneId && diff >= 0 && diff <= DEFEND_WINDOW) {
+      recentAttack.refunded = true;
+      playerHP = Math.min(100, playerHP + recentAttack.damage);
+      combo++;
+      playBlockSound();
+      addFloatingText('JUST GUARD!', pos.x, pos.y - 30, '#06d6a0', 26);
+      spawnParticles(pos.x, pos.y, '#06d6a0', 20);
+      updateHUD();
+      return;
+    }
+  }
+
+  playTone(260, 'sine', 0.08, 0.1, now);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (!isRunning) return;
+  if (e.repeat) return;
+
+  if (ATK_MAP.hasOwnProperty(e.code)) {
+    e.preventDefault();
+    handlePlayerAttack(ATK_MAP[e.code]);
+    return;
+  }
+
+  if (DEF_CODE_MAP.hasOwnProperty(e.code)) {
+    e.preventDefault();
+    handlePlayerDefend(DEF_CODE_MAP[e.code]);
+    return;
+  }
+
+  if (DEF_KEY_MAP.hasOwnProperty(e.key)) {
+    e.preventDefault();
+    handlePlayerDefend(DEF_KEY_MAP[e.key]);
+  }
+});
+
+// 3D Perspective Projection Helpers
+function getZoneScreenPos(zoneId) {
+  const z = ZONES[zoneId];
+  const cx = canvas.width / 2;
+  const cy = canvas.height * 0.47;
+  const crouchOffset = (aiState === 'crouch') ? 52 : 0;
+
+  const colSpacing = Math.min(canvas.width * 0.11, 105);
+  const rowOffsets = [-95, 0, 95];
+
+  return {
+    x: cx + z.col * colSpacing,
+    y: cy + rowOffsets[z.row] + crouchOffset
+  };
+}
+
+function updateAI(now) {
+  // Schedule beat audio
+  while (startTime + nextBeatIndex * beatInterval <= now + 0.08) {
+    const beatTime = startTime + nextBeatIndex * beatInterval;
+    playBeatSound(nextBeatIndex, beatTime);
+
+    // AI Decision on scheduled beat
+    if (nextBeatIndex >= nextDecisionBeat && !activeAttack) {
+      const roll = Math.random();
+      if (roll < 0.50) {
+        // 50% Guard (2x frequency)
+        aiState = 'guard';
+        aiStateUntil = beatTime + beatInterval * 1.65;
+        nextDecisionBeat = nextBeatIndex + 2;
+      } else if (roll < 0.68) {
+        // 18% Low Crouch (evades upper attacks)
+        aiState = 'crouch';
+        aiStateUntil = beatTime + beatInterval * 1.5;
+        nextDecisionBeat = nextBeatIndex + 2;
+      } else {
+        // 32% Attack synced to next beat with 0.4s telegraph
+        const targetZone = Math.floor(Math.random() * 9);
+        const impactTime = beatTime + beatInterval;
+        const telegraphStart = impactTime - TELEGRAPH_DURATION;
+
+        activeAttack = {
+          zoneId: targetZone,
+          telegraphStart,
+          impactTime,
+          resolved: false,
+          soundPlayed: false
+        };
+        aiState = 'windup';
+        aiStateUntil = impactTime + 0.12;
+        nextDecisionBeat = nextBeatIndex + 2;
+      }
+    }
+    nextBeatIndex++;
+  }
+
+  // Trigger telegraph audio cue right at 0.4s before impact
+  if (activeAttack && !activeAttack.soundPlayed && now >= activeAttack.telegraphStart) {
+    activeAttack.soundPlayed = true;
+    playTelegraphSound(now);
+  }
+
+  // Resolve AI attack at impactTime
+  if (activeAttack && !activeAttack.resolved && now >= activeAttack.impactTime) {
+    activeAttack.resolved = true;
+    const dmg = 16;
+    playerHP -= dmg;
+    combo = 0;
+    screenShake = 12;
+    playDamageSound();
+
+    const pos = getZoneScreenPos(activeAttack.zoneId);
+    addFloatingText(`HIT! -${dmg}`, canvas.width / 2, canvas.height * 0.62, '#ff4d6d', 30);
+    spawnParticles(pos.x, pos.y, '#ff4d6d', 22);
+
+    recentAttack = {
+      zoneId: activeAttack.zoneId,
+      impactTime: activeAttack.impactTime,
+      damage: dmg,
+      refunded: false
+    };
+
+    activeAttack = null;
+    updateHUD();
+
+    if (playerHP <= 0) {
+      endGame(false);
+    }
+  }
+
+  // Reset AI state when timer expires
+  if (aiState !== 'idle' && !activeAttack && now >= aiStateUntil) {
+    aiState = 'idle';
+    updateHUD();
+  }
+}
+
+function draw3DArena(now) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const horizonY = h * 0.36;
+
+  // Background gradient
+  const bg = ctx.createRadialGradient(cx, horizonY, 40, cx, h * 0.5, w * 0.75);
+  bg.addColorStop(0, '#18223f');
+  bg.addColorStop(1, '#070910');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // 3D Perspective Floor Grid
+  ctx.save();
+  ctx.strokeStyle = 'rgba(76, 201, 240, 0.22)';
+  ctx.lineWidth = 1.5;
+
+  const floorBottom = h;
+  const numCols = 14;
+  for (let i = -numCols; i <= numCols; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx + i * 28, horizonY);
+    ctx.lineTo(cx + i * 145, floorBottom);
+    ctx.stroke();
+  }
+
+  const scroll = ((now - startTime) * 1.8) % 1;
+  for (let r = 0; r < 10; r++) {
+    const t = Math.pow((r + scroll) / 10, 1.85);
+    const y = horizonY + t * (floorBottom - horizonY);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawRivalAI(now) {
+  const cx = canvas.width / 2;
+  const baseY = canvas.height * 0.47;
+  const crouchY = (aiState === 'crouch') ? 52 : 0;
+  const beatBounce = Math.sin(((now - startTime) / beatInterval) * Math.PI) * 5;
+  const y = baseY + crouchY - Math.abs(beatBounce);
+
+  ctx.save();
+
+  // Floor shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 158, 95, 22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Legs
+  ctx.fillStyle = '#1e293b';
+  const legBend = (aiState === 'crouch') ? 28 : 0;
+  ctx.fillRect(cx - 52, y + 65, 36, 92 - legBend);
+  ctx.fillRect(cx + 16, y + 65, 36, 92 - legBend);
+
+  // Torso (3D shaded armor)
+  const torsoGrad = ctx.createLinearGradient(cx - 75, y - 45, cx + 75, y + 75);
+  torsoGrad.addColorStop(0, '#334155');
+  torsoGrad.addColorStop(0.5, '#64748b');
+  torsoGrad.addColorStop(1, '#1e293b');
+  ctx.fillStyle = torsoGrad;
+  ctx.beginPath();
+  ctx.roundRect(cx - 72, y - 45, 144, 118, 22);
+  ctx.fill();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Chest Core
+  ctx.fillStyle = aiState === 'windup' ? '#ff2a5f' : (aiState === 'guard' ? '#ffd166' : '#4cc9f0');
+  ctx.beginPath();
+  ctx.arc(cx, y + 5, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head
+  const headY = y - 88;
+  const headGrad = ctx.createRadialGradient(cx - 10, headY - 10, 6, cx, headY, 38);
+  headGrad.addColorStop(0, '#cbd5e1');
+  headGrad.addColorStop(1, '#334155');
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.arc(cx, headY, 36, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing Visor Eyes
+  ctx.fillStyle = aiState === 'windup' ? '#ff2a5f' : '#38bdf8';
+  ctx.fillRect(cx - 22, headY - 6, 44, 10);
+
+  // Guard Arms / Energy Barrier when AI is guarding
+  if (aiState === 'guard') {
+    ctx.fillStyle = 'rgba(255, 209, 102, 0.28)';
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(cx - 115, y - 115, 230, 240, 26);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffd166';
+    ctx.font = '900 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GUARD ACTIVE', cx, y - 126);
+  } else {
+    // Normal fists
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.arc(cx - 92, y - 5, 24, 0, Math.PI * 2);
+    ctx.arc(cx + 92, y - 5, 24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 9 Target Zone Markers (Subtle 3D grid on opponent)
+  ZONES.forEach(z => {
+    const pos = getZoneScreenPos(z.id);
+    const isIncoming = activeAttack && activeAttack.zoneId === z.id && now >= activeAttack.telegraphStart;
+
+    ctx.strokeStyle = isIncoming ? '#ff2a5f' : 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = isIncoming ? 3 : 1;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, isIncoming ? 26 : 16, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  ctx.restore();
+}
+
+function drawAttackTelegraph(now) {
+  // Highlight defend button during telegraph
+  defBtns.forEach(b => b.classList.remove('warn-def'));
+
+  if (!activeAttack) return;
+  if (now < activeAttack.telegraphStart) return;
+
+  const progress = Math.min(1, Math.max(0, (now - activeAttack.telegraphStart) / TELEGRAPH_DURATION));
+  const targetPos = getZoneScreenPos(activeAttack.zoneId);
+  const startX = canvas.width / 2;
+  const startY = canvas.height * 0.42;
+
+  // Highlight matching defend keypad button
+  defBtns[activeAttack.zoneId].classList.add('warn-def');
+
+  ctx.save();
+
+  // 3D Trajectory Beam from AI to Target Zone
+  const grad = ctx.createLinearGradient(startX, startY, targetPos.x, targetPos.y);
+  grad.addColorStop(0, 'rgba(255, 42, 95, 0.15)');
+  grad.addColorStop(1, 'rgba(255, 42, 95, 0.92)');
+
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 6 + progress * 10;
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.lineTo(targetPos.x, targetPos.y);
+  ctx.stroke();
+
+  // Shrinking Timing Ring around Target Zone
+  const outerRadius = 75 * (1 - progress * 0.65);
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(targetPos.x, targetPos.y, outerRadius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Filled Impact Core
+  ctx.fillStyle = `rgba(255, 42, 95, ${0.35 + progress * 0.5})`;
+  ctx.beginPath();
+  ctx.arc(targetPos.x, targetPos.y, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Defend Key Prompt
+  const z = ZONES[activeAttack.zoneId];
+  ctx.fillStyle = '#fff';
+  ctx.font = '900 18px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`DEF [${z.defKey}]`, targetPos.x, targetPos.y - 38);
+
+  ctx.restore();
+}
+
+function drawPlayerEffects(now) {
+  // Player Punch 3D Glove Streak
+  if (playerPunchAnim) {
+    const t = (now - playerPunchAnim.time) / playerPunchAnim.duration;
+    if (t < 1) {
+      const target = getZoneScreenPos(playerPunchAnim.zoneId);
+      const originX = canvas.width * (target.x < canvas.width / 2 ? 0.25 : 0.75);
+      const originY = canvas.height * 0.92;
+      const curX = originX + (target.x - originX) * Math.sin(t * Math.PI);
+      const curY = originY + (target.y - originY) * Math.sin(t * Math.PI);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 180, 216, 0.65)';
+      ctx.lineWidth = 18 * (1 - t);
+      ctx.beginPath();
+      ctx.moveTo(originX, originY);
+      ctx.lineTo(curX, curY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#00b4d8';
+      ctx.beginPath();
+      ctx.arc(curX, curY, 34 * (1 - t * 0.3), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else {
+      playerPunchAnim = null;
+    }
+  }
+
+  // Player Shield Barrier
+  if (playerShieldAnim) {
+    const t = (now - playerShieldAnim.time) / playerShieldAnim.duration;
+    if (t < 1) {
+      const pos = getZoneScreenPos(playerShieldAnim.zoneId);
+      ctx.save();
+      ctx.strokeStyle = `rgba(6, 214, 160, ${1 - t})`;
+      ctx.fillStyle = `rgba(6, 214, 160, ${(1 - t) * 0.25})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      playerShieldAnim = null;
+    }
+  }
+}
+
+function updateRhythmUI(now) {
+  if (!isRunning) return;
+  const elapsed = now - startTime;
+  const phase = ((elapsed % beatInterval) + beatInterval) % beatInterval / beatInterval;
+  // Converge left and right dots to center (50%) at phase = 0 / 1
+  const dist = (1 - Math.abs(phase * 2 - 1)) * 50;
+  document.getElementById('dot-left').style.left = `${dist}%`;
+  document.getElementById('dot-right').style.left = `${100 - dist}%`;
+}
+
+let lastFrameTime = performance.now();
+function loop(frameNow) {
+  const dt = (frameNow - lastFrameTime) / 1000;
+  lastFrameTime = frameNow;
+
+  ctx.save();
+  if (screenShake > 0) {
+    const sx = (Math.random() - 0.5) * screenShake;
+    const sy = (Math.random() - 0.5) * screenShake;
+    ctx.translate(sx, sy);
+    screenShake = Math.max(0, screenShake - dt * 45);
+  }
+
+  const now = audioCtx ? audioCtx.currentTime : 0;
+
+  if (isRunning) {
+    updateAI(now);
+    updateRhythmUI(now);
+  }
+
+  draw3DArena(now);
+  drawRivalAI(now);
+  if (isRunning) {
+    drawAttackTelegraph(now);
+    drawPlayerEffects(now);
+  }
+
+  // Update & draw particles
+  for (let i = hitParticles.length - 1; i >= 0; i--) {
+    const p = hitParticles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) {
+      hitParticles.splice(i, 1);
+      continue;
+    }
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = Math.max(0, p.life * 2);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Update & draw floating texts
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y += ft.vy * dt;
+    ft.alpha -= dt * 1.35;
+    if (ft.alpha <= 0) {
+      floatingTexts.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = ft.alpha;
+    ctx.fillStyle = ft.color;
+    ctx.font = `900 ${ft.size}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

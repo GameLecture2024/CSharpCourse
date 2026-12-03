@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>실시간 격투 게임 - 충돌 판정 디버그 모드 (AABB / 원충돌 / SAT)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background-color: #0f1117;
+    color: #e2e8f0;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  header {
+    width: 100%;
+    max-width: 1060px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding: 10px 16px;
+    background: #1a1f2c;
+    border: 1px solid #2d3748;
+    border-radius: 10px;
+  }
+  header h1 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge {
+    background: #ef4444;
+    color: white;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .debug-bar {
+    width: 100%;
+    max-width: 1060px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    background: #161b26;
+    border: 1px solid #334155;
+    padding: 10px 16px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  .debug-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .debug-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-right: 4px;
+  }
+  button.mode-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #475569;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button.mode-btn:hover { background: #334155; }
+  button.mode-btn.active {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #60a5fa;
+    box-shadow: 0 0 10px rgba(37, 99, 235, 0.45);
+  }
+  button.toggle-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #475569;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.toggle-btn.on {
+    background: #059669;
+    color: white;
+    border-color: #34d399;
+  }
+  button.pause-btn {
+    background: #d97706;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button.step-btn {
+    background: #4f46e5;
+    color: white;
+    border: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .canvas-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 1060px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid #334155;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+    background: #0b0f19;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .bottom-grid {
+    width: 100%;
+    max-width: 1060px;
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .panel {
+    background: #1a1f2c;
+    border: 1px solid #2d3748;
+    border-radius: 10px;
+    padding: 12px 16px;
+  }
+  .panel h2 {
+    font-size: 0.9rem;
+    color: #93c5fd;
+    margin-bottom: 8px;
+    border-bottom: 1px solid #2d3748;
+    padding-bottom: 6px;
+  }
+  .controls-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 14px;
+    font-size: 0.82rem;
+  }
+  .key {
+    display: inline-block;
+    background: #0f172a;
+    border: 1px solid #475569;
+    color: #f8fafc;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-weight: 700;
+    margin-right: 4px;
+  }
+  .algo-desc {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: #cbd5e1;
+  }
+  .legend-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    font-size: 0.78rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+  }
+  input[type="range"] { flex: 1; accent-color: #3b82f6; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>실시간 격투 심리전 프로토타입 <span class="badge">COLLISION DEBUGGER</span></h1>
+  <div style="font-size:0.82rem; color:#94a3b8;">
+    단축키: <span class="key">F1</span>디버그 토글 · <span class="key">1</span>AABB · <span class="key">2</span>원충돌 · <span class="key">3</span>SAT · <span class="key">P</span>일시정지 · <span class="key">.</span>1프레임 진행
+  </div>
+</header>
+
+<div class="debug-bar">
+  <div class="debug-group">
+    <span class="debug-title">디버그 오버레이:</span>
+    <button id="btnToggleDebug" class="toggle-btn on">히트박스 표시 ON (F1)</button>
+  </div>
+  <div class="debug-group">
+    <span class="debug-title">충돌 판정 알고리즘:</span>
+    <button id="btnAABB" class="mode-btn active" onclick="setCollisionMode('AABB')">1. AABB (축 정렬 박스)</button>
+    <button id="btnCIRCLE" class="mode-btn" onclick="setCollisionMode('CIRCLE')">2. 원충돌 (Circle / Bounding Sphere)</button>
+    <button id="btnSAT" class="mode-btn" onclick="setCollisionMode('SAT')">3. SAT (분리축 정리 / 회전 OBB·다각형)</button>
+  </div>
+  <div class="debug-group">
+    <button id="btnPause" class="pause-btn" onclick="togglePause()">일시정지 (P)</button>
+    <button id="btnStep" class="step-btn" onclick="stepFrame()">+1 프레임 (.)</button>
+  </div>
+</div>
+
+<div class="canvas-wrapper">
+  <canvas id="gameCanvas" width="1060" height="460"></canvas>
+</div>
+
+<div class="bottom-grid">
+  <div class="panel">
+    <h2>조작법 & 실시간 심리전 판정 규칙</h2>
+    <div class="controls-list">
+      <div><span class="key">A</span><span class="key">D</span> 좌우 이동 (뒤로 걸으면 상·중단 자동 가드)</div>
+      <div><span class="key">W</span> 점프 (하단 다운 어택 회피 & 착지 반격)</div>
+      <div><span class="key">S</span> 앉기 (하단 다운 어택 가드 / 중단 어택에 피격)</div>
+      <div><span class="key">J</span> <b>중단 어택</b> (체크 0.30s · 앉기/점프 저격)</div>
+      <div><span class="key">K</span> <b>다운 어택</b> (체크 0.45s · 적중 시 강제다운 + 유리프레임)</div>
+      <div><span class="key">R</span> 라운드 리셋</div>
+    </div>
+    <div class="legend-row">
+      <div class="legend-item"><span class="swatch" style="background:rgba(56,189,248,0.35); border:1.5px solid #38bdf8;"></span>피격 박스 (Hurtbox)</div>
+      <div class="legend-item"><span class="swatch" style="background:rgba(250,204,21,0.3); border:1.5px dashed #facc15;"></span>체크(전조) 예고 영역 (Startup)</div>
+      <div class="legend-item"><span class="swatch" style="background:rgba(239,68,68,0.45); border:2px solid #ef4444;"></span>공격 판정 (Active Hitbox)</div>
+      <div class="legend-item"><span class="swatch" style="background:rgba(168,85,247,0.45); border:2px solid #c084fc;"></span>가드/회피 무효화 (Blocked/Evaded)</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 id="algoTitle">현재 판정 방식: AABB (Axis-Aligned Bounding Box)</h2>
+    <div id="algoDesc" class="algo-desc">
+      회전하지 않는 직사각형(X/Y축 평행)의 최소/최대 좌표(minX, maxX, minY, maxY) 겹침 여부로 판정합니다. 연산이 가장 빠르지만, 대각선 발차기나 기울어진 궤적에서 빈 공간이 히트박스에 포함되는 현상을 확인할 수 있습니다.
+    </div>
+    <div class="slider-row">
+      <span>다운 어택 체크 시간: <b id="valStartup">0.45s</b></span>
+      <input type="range" id="sliderStartup" min="0.25" max="0.80" step="0.05" value="0.45">
+      <span>CPU 다운어택 성향: <b id="valAiLow">65%</b></span>
+      <input type="range" id="sliderAiLow" min="20" max="85" step="5" value="65">
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const GROUND_Y = 390;
+const GRAVITY = 2100;
+
+let debugVisible = true;
+let collisionMode = 'AABB'; // 'AABB' | 'CIRCLE' | 'SAT'
+let isPaused = false;
+let stepRequested = false;
+
+let downAttackStartup = 0.45;
+let aiDownBias = 0.65;
+
+const algoInfo = {
+  AABB: {
+    title: '현재 판정 방식: AABB (Axis-Aligned Bounding Box)',
+    desc: '회전하지 않는 축 정렬 직사각형(minX, maxX, minY, maxY)의 겹침으로 판정합니다. 연산 비용이 매우 낮으나, 대각선 발차기(다운 어택)처럼 기울어진 공격에서 실제 무기 궤적보다 넓은 사각 박스 모서리에 스쳐 맞는 현상이 발생합니다.'
+  },
+  CIRCLE: {
+    title: '현재 판정 방식: 원충돌 (Circle / Bounding Sphere)',
+    desc: '피격 부위(상체·하체)와 공격 판정을 중심점(cx, cy)과 반지름(r)을 가진 원으로 근사하여 두 중심 사이의 거리가 (r1 + r2) 이하인지 계산합니다. 회전과 무관하게 균일하지만, 길쭉한 하단 쓸기나 서 있는 캐릭터의 상하 비율을 맞추기 위해 다중 원(Multi-Circle)이 필요합니다.'
+  },
+  SAT: {
+    title: '현재 판정 방식: SAT (Separating Axis Theorem - 분리축 정리)',
+    desc: '회전된 직사각형(OBB)과 다각형(Polygon)의 모든 변에 수직인 법선 벡터(분리축)에 도형을 투영(Projection)하여, 단 하나의 축이라도 투영 구간이 분리되면 충돌하지 않은 것으로 판정합니다. 기울어진 발차기 각도와 피격 자세를 가장 정밀하게 추적합니다.'
+  }
+};
+
+function setCollisionMode(mode) {
+  collisionMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn' + mode).classList.add('active');
+  document.getElementById('algoTitle').textContent = algoInfo[mode].title;
+  document.getElementById('algoDesc').textContent = algoInfo[mode].desc;
+}
+
+function toggleDebug() {
+  debugVisible = !debugVisible;
+  const btn = document.getElementById('btnToggleDebug');
+  btn.textContent = `히트박스 표시 ${debugVisible ? 'ON' : 'OFF'} (F1)`;
+  btn.classList.toggle('on', debugVisible);
+}
+document.getElementById('btnToggleDebug').addEventListener('click', toggleDebug);
+
+function togglePause() {
+  isPaused = !isPaused;
+  const btn = document.getElementById('btnPause');
+  btn.textContent = isPaused ? '재개 (P)' : '일시정지 (P)';
+  btn.style.background = isPaused ? '#10b981' : '#d97706';
+}
+
+function stepFrame() {
+  if (!isPaused) togglePause();
+  stepRequested = true;
+}
+
+document.getElementById('sliderStartup').addEventListener('input', (e) => {
+  downAttackStartup = parseFloat(e.target.value);
+  document.getElementById('valStartup').textContent = downAttackStartup.toFixed(2) + 's';
+});
+
+document.getElementById('sliderAiLow').addEventListener('input', (e) => {
+  aiDownBias = parseInt(e.target.value, 10) / 100;
+  document.getElementById('valAiLow').textContent = e.target.value + '%';
+});
+
+// ================= GEOMETRY & COLLISION MATH =================
+
+// 1. AABB Intersection
+function checkAABB(a, b) {
+  return (
+    a.x < b.x + b.w &&
+    a.x + a.w > b.x &&
+    a.y < b.y + b.h &&
+    a.y + a.h > b.y
+  );
+}
+
+// 2. Circle Intersection
+function checkCircle(c1, c2) {
+  const dx = c1.x - c2.x;
+  const dy = c1.y - c2.y;
+  const distSq = dx * dx + dy * dy;
+  const radSum = c1.r + c2.r;
+  return {
+    hit: distSq <= radSum * radSum,
+    dist: Math.sqrt(distSq),
+    radSum
+  };
+}
+
+// 3. SAT (Separating Axis Theorem) for Convex Polygons / OBBs
+function getPolygonVertices(box) {
+  // box: { cx, cy, w, h, angle } (angle in radians)
+  const hw = box.w / 2;
+  const hh = box.h / 2;
+  const cos = Math.cos(box.angle || 0);
+  const sin = Math.sin(box.angle || 0);
+  const local = [
+    { x: -hw, y: -hh },
+    { x:  hw, y: -hh },
+    { x:  hw, y:  hh },
+    { x: -hw, y:  hh }
+  ];
+  return local.map(p => ({
+    x: box.cx + (p.x * cos - p.y * sin),
+    y: box.cy + (p.x * sin + p.y * cos)
+  }));
+}
+
+function getAxes(verts) {
+  const axes = [];
+  for (let i = 0; i < verts.length; i++) {
+    const p1 = verts[i];
+    const p2 = verts[(i + 1) % verts.length];
+    const edgeX = p2.x - p1.x;
+    const edgeY = p2.y - p1.y;
+    // Normal vector
+    const len = Math.hypot(edgeX, edgeY) || 1;
+    axes.push({ x: -edgeY / len, y: edgeX / len });
+  }
+  return axes;
+}
+
+function projectPolygon(verts, axis) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const v of verts) {
+    const proj = v.x * axis.x + v.y * axis.y;
+    if (proj < min) min = proj;
+    if (proj > max) max = proj;
+  }
+  return { min, max };
+}
+
+function checkSAT(polyA, polyB) {
+  const axesA = getAxes(polyA);
+  const axesB = getAxes(polyB);
+  const allAxes = [...axesA, ...axesB];
+  let minOverlap = Infinity;
+  let separatingAxis = null;
+
+  for (const axis of allAxes) {
+    const pA = projectPolygon(polyA, axis);
+    const pB = projectPolygon(polyB, axis);
+    const overlap = Math.min(pA.max, pB.max) - Math.max(pA.min, pB.min);
+    if (overlap <= 0) {
+      return { hit: false, separatingAxis: axis, allAxes };
+    }
+    if (overlap < minOverlap) {
+      minOverlap = overlap;
+      separatingAxis = axis;
+    }
+  }
+  return { hit: true, minOverlap, separatingAxis, allAxes };
+}
+
+// ================= FIGHTER ENTITY =================
+
+class Fighter {
+  constructor(name, x, facing, isAI) {
+    this.name = name;
+    this.startX = x;
+    this.isAI = isAI;
+    this.reset(x, facing);
+  }
+
+  reset(x, facing) {
+    this.x = x;
+    this.y = GROUND_Y;
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = facing; // 1 right, -1 left
+    this.hp = 100;
+    this.maxHp = 100;
+
+    // States: 'IDLE', 'WALK', 'JUMP', 'CROUCH', 'STARTUP', 'ACTIVE', 'RECOVERY', 'HITSTUN', 'KNOCKDOWN'
+    this.state = 'IDLE';
+    this.stateTimer = 0;
+    this.attackType = null; // 'MID' | 'DOWN'
+    this.hasDealtHit = false;
+    this.lastHitOutcome = null; // 'HIT' | 'BLOCKED' | 'EVADED'
+
+    // Frame advantage state
+    this.advantageTimer = 0; // > 0 means attacker has advantage frame bonus (1.5x dmg)
+
+    // AI timers
+    this.aiThinkTimer = 0.2;
+    this.aiHoldingBack = false;
+    this.aiCrouching = false;
+  }
+
+  get isGrounded() {
+    return this.y >= GROUND_Y - 0.5;
+  }
+
+  // Generate dynamic Hurtboxes for current posture across all 3 representation modes
+  getHurtboxes() {
+    let w = 54;
+    let h = 136;
+    let tiltAngle = 0;
+
+    if (this.state === 'KNOCKDOWN') {
+      w = 128;
+      h = 34;
+    } else if (this.state === 'CROUCH') {
+      w = 60;
+      h = 84;
+    } else if (!this.isGrounded) {
+      w = 56;
+      h = 106;
+      tiltAngle = this.facing * -0.18; // slight air tuck tilt for SAT
+    } else if (this.state === 'HITSTUN') {
+      tiltAngle = this.facing * -0.22; // knockback lean
+    } else if (this.state === 'STARTUP' || this.state === 'ACTIVE') {
+      tiltAngle = this.facing * (this.attackType === 'DOWN' ? 0.28 : 0.14);
+    }
+
+    const cx = this.x;
+    const cy = this.y - h / 2;
+
+    // 1. AABB
+    const aabb = {
+      x: cx - w / 2,
+      y: this.y - h,
+      w: w,
+      h: h,
+      part: 'BODY'
+    };
+
+    // 2. Multi-Circle (Upper + Lower body circles)
+    const circles = [];
+    if (this.state === 'KNOCKDOWN') {
+      circles.push({ x: cx - 32, y: this.y - 18, r: 20, part: 'DOWN_L' });
+      circles.push({ x: cx + 32, y: this.y - 18, r: 20, part: 'DOWN_R' });
+    } else if (this.state === 'CROUCH') {
+      circles.push({ x: cx, y: this.y - 62, r: 26, part: 'HEAD/TORSO' });
+      circles.push({ x: cx, y: this.y - 26, r: 28, part: 'LOWER' });
+    } else {
+      circles.push({ x: cx, y: this.y - h + 32, r: 27, part: 'UPPER' });
+      circles.push({ x: cx, y: this.y - h / 2, r: 29, part: 'TORSO' });
+      circles.push({ x: cx, y: this.y - 30, r: 28, part: 'LEGS' });
+    }
+
+    // 3. SAT Polygon (OBB that tilts with character posture)
+    const satBox = { cx, cy, w, h, angle: tiltAngle };
+    const satPoly = getPolygonVertices(satBox);
+
+    return { aabb, circles, satBox, satPoly };
+  }
+
+  // Generate dynamic Attack Hitbox (Startup preview or Active hitbox)
+  getAttackShape() {
+    if (this.state !== 'STARTUP' && this.state !== 'ACTIVE') return null;
+
+    if (this.attackType === 'MID') {
+      // Mid Attack: horizontal/slightly angled punch/kick at torso height
+      const reach = 108;
+      const thick = 38;
+      const cx = this.x + this.facing * (28 + reach / 2);
+      const cy = (this.state === 'CROUCH' ? this.y - 52 : this.y - 84);
+      const angle = this.facing * -0.08;
+
+      const aabb = {
+        x: Math.min(this.x + this.facing * 28, this.x + this.facing * (28 + reach)),
+        y: cy - thick / 2,
+        w: reach,
+        h: thick
+      };
+      const circles = [
+        { x: this.x + this.facing * 52, y: cy, r: 20 },
+        { x: this.x + this.facing * 88, y: cy - 3, r: 22 },
+        { x: this.x + this.facing * 120, y: cy - 6, r: 22 }
+      ];
+      const satBox = { cx, cy, w: reach, h: thick, angle };
+      const satPoly = getPolygonVertices(satBox);
+
+      return { type: 'MID', phase: this.state, aabb, circles, satBox, satPoly };
+    } else if (this.attackType === 'DOWN') {
+      // Down Attack: diagonal low sweep towards opponent's ankles
+      const reach = 126;
+      const thick = 28;
+      const cx = this.x + this.facing * (24 + reach / 2);
+      const cy = this.y - 24;
+      const angle = this.facing * 0.28; // diagonal downward sweep angle!
+
+      // Notice how AABB for a rotated rectangle expands vertically!
+      const satBox = { cx, cy, w: reach, h: thick, angle };
+      const satPoly = getPolygonVertices(satBox);
+      const xs = satPoly.map(p => p.x);
+      const ys = satPoly.map(p => p.y);
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
+
+      const aabb = {
+        x: minX,
+        y: minY,
+        w: maxX - minX,
+        h: maxY - minY
+      };
+
+      const circles = [
+        { x: this.x + this.facing * 48, y: this.y - 34, r: 16 },
+        { x: this.x + this.facing * 88, y: this.y - 22, r: 17 },
+        { x: this.x + this.facing * 128, y: this.y - 12, r: 17 }
+      ];
+
+      return { type: 'DOWN', phase: this.state, aabb, circles, satBox, satPoly };
+    }
+    return null;
+  }
+
+  startAttack(type) {
+    if (!['IDLE', 'WALK', 'CROUCH'].includes(this.state)) return;
+    if (!this.isGrounded) return;
+    this.attackType = type;
+    this.state = 'STARTUP';
+    this.stateTimer = (type === 'DOWN') ? downAttackStartup : 0.30;
+    this.hasDealtHit = false;
+    this.lastHitOutcome = null;
+    this.vx = 0;
+  }
+
+  jump() {
+    if (!this.isGrounded) return;
+    if (!['IDLE', 'WALK', 'CROUCH'].includes(this.state)) return;
+    this.vy = -760;
+    this.y -= 2;
+    this.state = 'JUMP';
+  }
+}
+
+const p1 = new Fighter('PLAYER (1P)', 340, 1, false);
+const p2 = new Fighter('CPU (2P)', 720, -1, true);
+
+const keys = {};
+window.addEventListener('keydown', (e) => {
+  const code = e.code;
+  if (code === 'F1') { e.preventDefault(); toggleDebug(); return; }
+  if (code === 'Digit1') { setCollisionMode('AABB'); return; }
+  if (code === 'Digit2') { setCollisionMode('CIRCLE'); return; }
+  if (code === 'Digit3') { setCollisionMode('SAT'); return; }
+  if (code === 'KeyP') { togglePause(); return; }
+  if (code === 'Period') { stepFrame(); return; }
+  if (code === 'KeyR') { resetRound(); return; }
+
+  keys[code] = true;
+
+  if (!isPaused) {
+    if (code === 'KeyW') p1.jump();
+    if (code === 'KeyJ') p1.startAttack('MID');
+    if (code === 'KeyK') p1.startAttack('DOWN');
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
+
+function resetRound() {
+  p1.reset(340, 1);
+  p2.reset(720, -1);
+  floatingTexts.length = 0;
+  lastCollisionDebug = null;
+}
+
+// Floating combat feedback texts
+const floatingTexts = [];
+function spawnText(x, y, text, color) {
+  floatingTexts.push({ x, y, text, color, life: 1.0 });
+}
+
+// Store last collision calculation details to render visual overlays
+let lastCollisionDebug = null;
+
+function evaluateCollision(attacker, defender) {
+  const atk = attacker.getAttackShape();
+  if (!atk) return null;
+  const def = defender.getHurtboxes();
+
+  if (collisionMode === 'AABB') {
+    const hit = checkAABB(atk.aabb, def.aabb);
+    return { mode: 'AABB', hit, atkBox: atk.aabb, defBox: def.aabb };
+  } else if (collisionMode === 'CIRCLE') {
+    let hit = false;
+    let closestPair = null;
+    let minGap = Infinity;
+    for (const ac of atk.circles) {
+      for (const dc of def.circles) {
+        const res = checkCircle(ac, dc);
+        const gap = res.dist - res.radSum;
+        if (gap < minGap) {
+          minGap = gap;
+          closestPair = { ac, dc, dist: res.dist, radSum: res.radSum, hit: res.hit };
+        }
+        if (res.hit) hit = true;
+      }
+    }
+    return { mode: 'CIRCLE', hit, closestPair };
+  } else if (collisionMode === 'SAT') {
+    const res = checkSAT(atk.satPoly, def.satPoly);
+    return { mode: 'SAT', hit: res.hit, separatingAxis: res.separatingAxis, atkPoly: atk.satPoly, defPoly: def.satPoly };
+  }
+  return null;
+}
+
+function updatePlayerInput(dt) {
+  if (['STARTUP', 'ACTIVE', 'RECOVERY', 'HITSTUN', 'KNOCKDOWN'].includes(p1.state)) {
+    p1.vx = 0;
+    return;
+  }
+  if (!p1.isGrounded) {
+    p1.state = 'JUMP';
+    if (keys['KeyA']) p1.vx = -260;
+    else if (keys['KeyD']) p1.vx = 260;
+    else p1.vx = 0;
+    return;
+  }
+
+  if (keys['KeyS']) {
+    p1.state = 'CROUCH';
+    p1.vx = 0;
+  } else if (keys['KeyA']) {
+    p1.state = 'WALK';
+    p1.vx = -250;
+  } else if (keys['KeyD']) {
+    p1.state = 'WALK';
+    p1.vx = 270;
+  } else {
+    p1.state = 'IDLE';
+    p1.vx = 0;
+  }
+}
+
+function updateAI(dt) {
+  if (['STARTUP', 'ACTIVE', 'RECOVERY', 'HITSTUN', 'KNOCKDOWN'].includes(p2.state)) {
+    p2.vx = 0;
+    return;
+  }
+  if (!p2.isGrounded) {
+    p2.state = 'JUMP';
+    return;
+  }
+
+  const dist = Math.abs(p1.x - p2.x);
+
+  // React to Player's Startup Attack!
+  if (p1.state === 'STARTUP' && dist < 210) {
+    if (p1.attackType === 'DOWN' && p1.stateTimer < 0.22) {
+      // AI sees Down Attack telegraph and tries to Jump or Crouch guard
+      if (Math.random() < 0.55) {
+        p2.jump();
+        return;
+      } else {
+        p2.state = 'CROUCH';
+        p2.vx = 0;
+        return;
+      }
+    } else if (p1.attackType === 'MID' && p1.stateTimer < 0.16) {
+      // Stand block
+      p2.state = 'WALK';
+      p2.vx = -p2.facing * 140;
+      return;
+    }
+  }
+
+  p2.aiThinkTimer -= dt;
+  if (p2.aiThinkTimer <= 0) {
+    p2.aiThinkTimer = 0.25 + Math.random() * 0.2;
+    if (dist > 155) {
+      p2.vx = p2.facing * 230;
+      p2.state = 'WALK';
+    } else if (dist < 90) {
+      p2.vx = -p2.facing * 180;
+      p2.state = 'WALK';
+    } else {
+      p2.vx = 0;
+      p2.state = 'IDLE';
+      // Choose attack based on advantage state & AI down attack bias
+      const effectiveBias = (p2.advantageTimer > 0) ? Math.min(0.85, aiDownBias + 0.15) : aiDownBias;
+      if (Math.random() < 0.65) {
+        if (Math.random() < effectiveBias) {
+          p2.startAttack('DOWN');
+        } else {
+          p2.startAttack('MID');
+        }
+      }
+    }
+  }
+}
+
+function updateFighterPhysics(f, opponent, dt) {
+  // Face opponent when idle/walking on ground
+  if (f.isGrounded && ['IDLE', 'WALK', 'CROUCH'].includes(f.state)) {
+    f.facing = (opponent.x >= f.x) ? 1 : -1;
+  }
+
+  if (f.advantageTimer > 0) {
+    f.advantageTimer = Math.max(0, f.advantageTimer - dt);
+  }
+
+  // Gravity & Movement
+  f.x += f.vx * dt;
+  if (!f.isGrounded || f.vy < 0) {
+    f.vy += GRAVITY * dt;
+    f.y += f.vy * dt;
+    if (f.y >= GROUND_Y) {
+      f.y = GROUND_Y;
+      f.vy = 0;
+      if (f.state === 'JUMP') f.state = 'IDLE';
+    }
+  }
+
+  // Stage bounds & pushbox separation
+  f.x = Math.max(70, Math.min(canvas.width - 70, f.x));
+  const minSep = 54;
+  if (f.isGrounded && opponent.isGrounded && f.state !== 'KNOCKDOWN' && opponent.state !== 'KNOCKDOWN') {
+    const dx = f.x - opponent.x;
+    if (Math.abs(dx) < minSep) {
+      const push = (minSep - Math.abs(dx)) / 2;
+      f.x += (dx >= 0 ? push : -push);
+    }
+  }
+
+  // State machine timers
+  if (f.state === 'STARTUP') {
+    f.stateTimer -= dt;
+    if (f.stateTimer <= 0) {
+      f.state = 'ACTIVE';
+      f.stateTimer = 0.14; // Active hit window
+    }
+  } else if (f.state === 'ACTIVE') {
+    // Check collision during active frames
+    const colResult = evaluateCollision(f, opponent);
+    lastCollisionDebug = { attacker: f, defender: opponent, result: colResult };
+
+    if (colResult && colResult.hit && !f.hasDealtHit && opponent.state !== 'KNOCKDOWN') {
+      f.hasDealtHit = true;
+      resolveHit(f, opponent);
+    }
+
+    f.stateTimer -= dt;
+    if (f.stateTimer <= 0) {
+      f.state = 'RECOVERY';
+      f.stateTimer = (f.attackType === 'DOWN') ? 0.36 : 0.24;
+    }
+  } else if (f.state === 'RECOVERY' || f.state === 'HITSTUN' || f.state === 'KNOCKDOWN') {
+    f.stateTimer -= dt;
+    if (f.stateTimer <= 0) {
+      f.state = 'IDLE';
+      f.attackType = null;
+    }
+  }
+}
+
+function resolveHit(attacker, defender) {
+  const isAdv = attacker.advantageTimer > 0;
+  const mult = isAdv ? 1.5 : 1.0;
+
+  // Check defender guard conditions
+  const holdingBack = (!defender.isAI && ((defender.facing === 1 && keys['KeyA']) || (defender.facing === -1 && keys['KeyD']))) ||
+                      (defender.isAI && defender.vx * defender.facing < 0);
+
+  if (attacker.attackType === 'DOWN') {
+    // Down attack: Evaded if jumping (even if bounding boxes brushed), Blocked if crouching
+    if (!defender.isGrounded) {
+      attacker.lastHitOutcome = 'EVADED';
+      spawnText(defender.x, defender.y - 140, 'JUMP EVADE! (점프 회피)', '#38bdf8');
+      return;
+    }
+    if (defender.state === 'CROUCH') {
+      attacker.lastHitOutcome = 'BLOCKED';
+      defender.vx = -defender.facing * 120;
+      spawnText(defender.x, defender.y - 95, 'CROUCH GUARD! (하단 가드)', '#c084fc');
+      return;
+    }
+
+    // Clean Hit! Knockdown + Frame Advantage
+    attacker.lastHitOutcome = 'HIT';
+    const dmg = Math.round(14 * mult);
+    defender.hp = Math.max(0, defender.hp - dmg);
+    defender.state = 'KNOCKDOWN';
+    defender.stateTimer = 0.85;
+    defender.vx = -defender.facing * 180;
+    attacker.advantageTimer = 1.6; // Gains frame advantage!
+    spawnText(defender.x, defender.y - 80, `DOWN HIT! -${dmg} (강제 다운 & 유리 획득!)`, '#ef4444');
+  } else if (attacker.attackType === 'MID') {
+    // Mid attack: Hits crouching or jumping opponents! Blocked only if standing & holding back/idle
+    if (defender.isGrounded && defender.state !== 'CROUCH' && (holdingBack || defender.state === 'IDLE')) {
+      attacker.lastHitOutcome = 'BLOCKED';
+      defender.vx = -defender.facing * 140;
+      spawnText(defender.x, defender.y - 125, 'STAND GUARD! (중단 가드)', '#c084fc');
+      return;
+    }
+
+    attacker.lastHitOutcome = 'HIT';
+    const counterBonus = (defender.state === 'CROUCH' || !defender.isGrounded) ? ' [자세 저격!]' : '';
+    const dmg = Math.round(16 * mult);
+    defender.hp = Math.max(0, defender.hp - dmg);
+    defender.state = 'HITSTUN';
+    defender.stateTimer = 0.38;
+    defender.vx = -defender.facing * 220;
+    if (!defender.isGrounded) defender.vy = -220;
+    spawnText(defender.x, defender.y - 120, `MID HIT! -${dmg}${counterBonus}`, '#f97316');
+  }
+}
+
+// ================= RENDERING =================
+
+function drawStage() {
+  // Background grid
+  ctx.fillStyle = '#0b0f19';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = 'rgba(51, 65, 85, 0.25)';
+  ctx.lineWidth = 1;
+  const gridSize = 40;
+  for (let x = 0; x < canvas.width; x += gridSize) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, GROUND_Y); ctx.stroke();
+  }
+  for (let y = 0; y < GROUND_Y; y += gridSize) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+
+  // Floor
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  ctx.lineTo(canvas.width, GROUND_Y);
+  ctx.stroke();
+}
+
+function drawHUD() {
+  // HP Bars
+  const barW = 380;
+  const barH = 22;
+
+  // P1 HP
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(40, 24, barW, barH);
+  ctx.fillStyle = p1.hp > 30 ? '#3b82f6' : '#ef4444';
+  ctx.fillRect(40 + (barW * (1 - p1.hp / p1.maxHp)), 24, barW * (p1.hp / p1.maxHp), barH);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.strokeRect(40, 24, barW, barH);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`1P PLAYER (${p1.hp} HP) ${p1.advantageTimer > 0 ? '★ 유리 프레임 (공격력 1.5x)' : ''}`, 42, 18);
+
+  // P2 HP
+  const p2X = canvas.width - 40 - barW;
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(p2X, 24, barW, barH);
+  ctx.fillStyle = p2.hp > 30 ? '#ef4444' : '#f59e0b';
+  ctx.fillRect(p2X, 24, barW * (p2.hp / p2.maxHp), barH);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.strokeRect(p2X, 24, barW, barH);
+
+  ctx.textAlign = 'right';
+  ctx.fillText(`${p2.advantageTimer > 0 ? '★ 유리 프레임 (공격력 1.5x) ' : ''}(${p2.hp} HP) 2P CPU`, canvas.width - 42, 18);
+
+  // Active Debug Mode Badge on Canvas
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText(`[MODE: ${collisionMode}]`, canvas.width / 2, 39);
+
+  if (p1.hp <= 0 || p2.hp <= 0) {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(p1.hp <= 0 ? 'CPU WIN!' : 'PLAYER WIN!', canvas.width / 2, 200);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('R 키를 눌러 다시 시작', canvas.width / 2, 240);
+  }
+}
+
+function drawFighterVisual(f, baseColor) {
+  ctx.save();
+  ctx.translate(f.x, f.y);
+
+  // Advantage Aura
+  if (f.advantageTimer > 0) {
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -65, 42, 72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Stylized Martial Artist Silhouette (dimmed slightly when debug mode is ON so hitboxes pop)
+  ctx.globalAlpha = debugVisible ? 0.55 : 1.0;
+
+  if (f.state === 'KNOCKDOWN') {
+    ctx.fillStyle = '#64748b';
+    ctx.beginPath();
+    ctx.roundRect(-58, -26, 116, 24, 10);
+    ctx.fill();
+    // Head
+    ctx.fillStyle = baseColor;
+    ctx.beginPath();
+    ctx.arc(-f.facing * 45, -18, 13, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const isCrouch = f.state === 'CROUCH';
+    const bodyH = isCrouch ? 58 : 96;
+    const headY = isCrouch ? -70 : -116;
+
+    // Torso
+    ctx.fillStyle = f.state === 'HITSTUN' ? '#f87171' : baseColor;
+    ctx.beginPath();
+    ctx.roundRect(-18, -bodyH - 12, 36, bodyH - 16, 8);
+    ctx.fill();
+
+    // Head + Headband
+    ctx.beginPath();
+    ctx.arc(0, headY, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-15, headY - 5, 30, 5);
+
+    // Legs
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (f.state === 'ACTIVE' && f.attackType === 'DOWN') {
+      // Sweeping leg
+      ctx.moveTo(0, -28);
+      ctx.lineTo(f.facing * 125, -10);
+      ctx.moveTo(0, -28);
+      ctx.lineTo(-f.facing * 20, -4);
+    } else if (isCrouch) {
+      ctx.moveTo(-10, -28); ctx.lineTo(-18, -4);
+      ctx.moveTo(10, -28); ctx.lineTo(18, -4);
+    } else {
+      ctx.moveTo(-10, -34); ctx.lineTo(-16, -4);
+      ctx.moveTo(10, -34); ctx.lineTo(16, -4);
+    }
+    ctx.stroke();
+
+    // Arms
+    ctx.strokeStyle = baseColor;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    if (f.state === 'ACTIVE' && f.attackType === 'MID') {
+      ctx.moveTo(0, headY + 26);
+      ctx.lineTo(f.facing * 122, headY + 22);
+    } else {
+      ctx.moveTo(0, headY + 24);
+      ctx.lineTo(f.facing * 26, headY + 36);
+    }
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  // Startup Telegraph Check Bar above fighter
+  if (f.state === 'STARTUP') {
+    const total = (f.attackType === 'DOWN') ? downAttackStartup : 0.30;
+    const progress = 1 - Math.max(0, f.stateTimer / total);
+    const barW = 84;
+    const bx = f.x - barW / 2;
+    const by = f.y - 156;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(bx, by, barW, 12);
+    ctx.fillStyle = f.attackType === 'DOWN' ? '#ef4444' : '#f97316';
+    ctx.fillRect(bx, by, barW * progress, 12);
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, barW, 12);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${f.attackType} CHECK ${(f.stateTimer).toFixed(2)}s`, f.x, by - 4);
+  }
+}
+
+// ================= DEBUG HITBOX RENDERER =================
+
+function drawDebugOverlays() {
+  if (!debugVisible) return;
+
+  const fighters = [p1, p2];
+
+  for (const f of fighters) {
+    const hurt = f.getHurtboxes();
+    const atk = f.getAttackShape();
+
+    // 1. Draw Hurtboxes based on selected collisionMode
+    ctx.save();
+    if (collisionMode === 'AABB') {
+      const b = hurt.aabb;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+      // Corner coordinates label
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`AABB(${Math.round(b.w)}x${Math.round(b.h)})`, b.x, b.y - 4);
+    } else if (collisionMode === 'CIRCLE') {
+      for (const c of hurt.circles) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Center point & radius line
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(c.x, c.y, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x + c.r, c.y); ctx.stroke();
+      }
+    } else if (collisionMode === 'SAT') {
+      const poly = hurt.satPoly;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(poly[0].x, poly[0].y);
+      for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Vertices dots
+      ctx.fillStyle = '#bae6fd';
+      for (const v of poly) {
+        ctx.beginPath(); ctx.arc(v.x, v.y, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // 2. Draw Attack Hitbox (Startup vs Active)
+    if (atk) {
+      const isStartup = atk.phase === 'STARTUP';
+      let strokeColor = isStartup ? '#facc15' : '#ef4444';
+      let fillColor = isStartup ? 'rgba(250, 204, 21, 0.22)' : 'rgba(239, 68, 68, 0.42)';
+
+      if (!isStartup && (f.lastHitOutcome === 'BLOCKED' || f.lastHitOutcome === 'EVADED')) {
+        strokeColor = '#c084fc';
+        fillColor = 'rgba(168, 85, 247, 0.40)';
+      }
+
+      ctx.save();
+      ctx.strokeStyle = strokeColor;
+      ctx.fillStyle = fillColor;
+      ctx.lineWidth = 2.2;
+      if (isStartup) ctx.setLineDash([6, 4]);
+
+      if (collisionMode === 'AABB') {
+        const b = atk.aabb;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+        // Also show faint true rotated shape inside AABB to highlight AABB excess padding!
+        if (atk.type === 'DOWN') {
+          ctx.setLineDash([2, 2]);
+          ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+          ctx.beginPath();
+          ctx.moveTo(atk.satPoly[0].x, atk.satPoly[0].y);
+          for (let i = 1; i < atk.satPoly.length; i++) ctx.lineTo(atk.satPoly[i].x, atk.satPoly[i].y);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      } else if (collisionMode === 'CIRCLE') {
+        for (const c of atk.circles) {
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.arc(c.x, c.y, 2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = fillColor;
+        }
+      } else if (collisionMode === 'SAT') {
+        const poly = atk.satPoly;
+        ctx.beginPath();
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Draw SAT Normal Axes emanating from polygon center
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.5;
+        const axes = getAxes(poly);
+        for (let i = 0; i < 2; i++) {
+          const ax = axes[i];
+          ctx.beginPath();
+          ctx.moveTo(atk.satBox.cx - ax.x * 35, atk.satBox.cy - ax.y * 35);
+          ctx.lineTo(atk.satBox.cx + ax.x * 35, atk.satBox.cy + ax.y * 35);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // 3. Real-time Collision Math Diagnostic Overlay (Live distance / SAT separating axis)
+  drawLiveMathInspector();
+}
+
+function drawLiveMathInspector() {
+  // Continuously evaluate P1 -> P2 or P2 -> P1 if either is attacking
+  const activeAttacker = (p1.state === 'STARTUP' || p1.state === 'ACTIVE') ? p1 :
+                         ((p2.state === 'STARTUP' || p2.state === 'ACTIVE') ? p2 : null);
+  const defender = activeAttacker === p1 ? p2 : p1;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  ctx.fillRect(16, 62, 340, 74);
+  ctx.strokeRect(16, 62, 340, 74);
+
+  ctx.font = '11px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText(`[실시간 충돌 연산 모니터 - ${collisionMode}]`, 26, 80);
+
+  if (!activeAttacker) {
+    ctx.fillStyle = '#64748b';
+    ctx.fillText('대기 중: J(중단) 또는 K(다운 어택) 입력 시 판정 계산', 26, 100);
+    ctx.fillText(`1P 상태: ${p1.state} | 2P 상태: ${p2.state}`, 26, 118);
+  } else {
+    const res = evaluateCollision(activeAttacker, defender);
+    const phaseLabel = activeAttacker.state === 'STARTUP' ? '체크(예고) 중' : '활성 판정(ACTIVE)';
+    ctx.fillStyle = res.hit ? '#f87171' : '#34d399';
+    ctx.fillText(`${activeAttacker.name} ${activeAttacker.attackType} [${phaseLabel}] -> 겹침: ${res.hit ? 'TRUE (충돌)' : 'FALSE (미충돌)'}`, 26, 100);
+
+    if (collisionMode === 'CIRCLE' && res.closestPair) {
+      const cp = res.closestPair;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`최소 중심거리 d=${cp.dist.toFixed(1)}px / 반지름합(r1+r2)=${cp.radSum.toFixed(1)}px`, 26, 118);
+
+      // Draw distance line between closest circles
+      ctx.strokeStyle = cp.hit ? '#ef4444' : '#34d399';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cp.ac.x, cp.ac.y);
+      ctx.lineTo(cp.dc.x, cp.dc.y);
+      ctx.stroke();
+    } else if (collisionMode === 'SAT') {
+      ctx.fillStyle = '#e2e8f0';
+      if (!res.hit && res.separatingAxis) {
+        ctx.fillText(`분리축 발견! 법선 벡터 n=(${res.separatingAxis.x.toFixed(2)}, ${res.separatingAxis.y.toFixed(2)})`, 26, 118);
+        // Visualize separating line between attacker & defender
+        const midX = (activeAttacker.x + defender.x) / 2;
+        const midY = GROUND_Y - 70;
+        const perpX = -res.separatingAxis.y;
+        const perpY = res.separatingAxis.x;
+        ctx.strokeStyle = '#34d399';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(midX - perpX * 80, midY - perpY * 80);
+        ctx.lineTo(midX + perpX * 80, midY + perpY * 80);
+        ctx.stroke();
+      } else {
+        ctx.fillText(`모든 투영축 겹침 (최소 침투깊이=${(res.minOverlap || 0).toFixed(1)}px)`, 26, 118);
+      }
+    } else if (collisionMode === 'AABB') {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`X축 겹침 & Y축 겹침 동시 충족 여부 검사 (회전각 0° 고정)`, 26, 118);
+    }
+  }
+  ctx.restore();
+}
+
+function drawFloatingTexts(dt) {
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 32 * dt;
+    ft.life -= dt * 0.85;
+    if (ft.life <= 0) {
+      floatingTexts.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, ft.life);
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  }
+}
+
+// ================= MAIN LOOP =================
+
+let lastTime = performance.now();
+
+function loop(now) {
+  const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (!isPaused || stepRequested) {
+    const dt = stepRequested ? (1 / 60) : rawDt;
+    stepRequested = false;
+
+    if (p1.hp > 0 && p2.hp > 0) {
+      updatePlayerInput(dt);
+      updateAI(dt);
+      updateFighterPhysics(p1, p2, dt);
+      updateFighterPhysics(p2, p1, dt);
+    }
+
+    drawStage();
+    drawFighterVisual(p1, '#3b82f6');
+    drawFighterVisual(p2, '#ef4444');
+    drawDebugOverlays();
+    drawFloatingTexts(dt);
+    drawHUD();
+  } else {
+    // Still redraw debug overlays when paused so user can switch AABB / CIRCLE / SAT on the exact same frozen frame!
+    drawStage();
+    drawFighterVisual(p1, '#3b82f6');
+    drawFighterVisual(p2, '#ef4444');
+    drawDebugOverlays();
+    drawHUD();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
