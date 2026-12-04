@@ -33,8 +33,15 @@ public class World : IEnumerable<GameObject>
         _added.Clear();
         foreach (GameObject obj in _objects)           // ② 갱신
             if (!obj.IsDestroyed) obj.Update(deltaTime);
-        for (int i = _objects.Count - 1; i >= 0; i--)  // ③ 지운 것 빼기 (뒤에서부터)
-            if (_objects[i].IsDestroyed) _objects.RemoveAt(i);
+        Collide();                                     // ③ 충돌 (v0.7.0)
+        for (int i = _objects.Count - 1; i >= 0; i--)  // ④ 지운 것 빼기 (뒤에서부터)
+        {
+            GameObject obj = _objects[i];
+            if (!obj.IsDestroyed) continue;
+            _objects.RemoveAt(i);
+            obj.NotifyRemoved();                       // 풀로 돌아갈 기회 (v0.8.0)
+        }
+        foreach (GameObject obj in _objects) obj.Settle();   // ⑤ 이번 위치를 기억
     }
 
     /// <summary>충돌 상자가 있는 모든 쌍을 비교한다 — n개면 n(n−1)/2번.</summary>

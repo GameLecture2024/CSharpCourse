@@ -9,4 +9,10 @@ public abstract class Component
     public virtual void Update(float deltaTime) { }
 
     public virtual void Render(Screen screen) { }
+
+    /// <summary>오브젝트가 World에서 빠질 때 한 번. (v0.8.0)</summary>
+    public virtual void OnRemoved() { }
+
+    /// <summary>풀에서 다시 꺼낼 때 상태를 처음으로 되돌린다. (v0.8.0)</summary>
+    public virtual void Reset() { }
 }

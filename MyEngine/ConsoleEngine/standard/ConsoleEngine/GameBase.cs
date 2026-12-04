@@ -85,7 +85,7 @@ public abstract class GameBase
         float average = _frameStats.Average;
         float fps = average > 0f ? 1f / average : 0f;
         string text = $"FPS {fps:0} W {_workStats.Average * 1000f:0.0}ms";
-        screen.DrawText(screen.Width - text.Length, 0, text);
+        screen.DrawText(screen.Width - text.Length, 0, text, ConsoleColor.DarkGray, int.MaxValue);   // 맨 위 (v0.9.0)
     }
 
     protected void Quit() { _quitRequested = true; }

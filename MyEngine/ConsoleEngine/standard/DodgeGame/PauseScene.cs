@@ -12,9 +12,9 @@ class PauseScene : Scene
 
     public override void Render(Screen screen)
     {
-        screen.DrawText(7, 8, "+--------------+");
-        screen.DrawText(7, 9, "|    PAUSED    |");
-        screen.DrawText(7, 10, "|  P: resume   |");
-        screen.DrawText(7, 11, "+--------------+");
+        screen.DrawText(7, 8, "+--------------+", ConsoleColor.White, 20);
+        screen.DrawText(7, 9, "|    PAUSED    |", ConsoleColor.White, 20);
+        screen.DrawText(7, 10, "|  P: resume   |", ConsoleColor.White, 20);
+        screen.DrawText(7, 11, "+--------------+", ConsoleColor.White, 20);
     }
 }

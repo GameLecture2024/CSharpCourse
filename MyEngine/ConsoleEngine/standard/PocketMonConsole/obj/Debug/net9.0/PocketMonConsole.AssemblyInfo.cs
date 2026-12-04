@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("PocketMonConsole")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9d72139b60ac30e3fd2fbebd8de1f9a751617286")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0ff0d42f345209f10cad164075b9fd8285c2b8f9")]
 [assembly: System.Reflection.AssemblyProductAttribute("PocketMonConsole")]
 [assembly: System.Reflection.AssemblyTitleAttribute("PocketMonConsole")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
