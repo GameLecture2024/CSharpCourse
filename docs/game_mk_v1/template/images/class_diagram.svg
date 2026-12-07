@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="1440" height="980" viewBox="0 0 1440 980" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <style>
+      .bg { fill: #0f172a; }
+      .title { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 24px; font-weight: bold; fill: #f8fafc; }
+      .subtitle { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 13px; fill: #94a3b8; }
+      .group-box { fill: #1e293b; stroke: #334155; stroke-width: 1.5; rx: 10; }
+      .group-label { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 13px; font-weight: bold; fill: #38bdf8; }
+      .cls-box { fill: #1e293b; stroke: #64748b; stroke-width: 1.5; rx: 6; }
+      .cls-header { rx: 6; }
+      .cls-name { font-family: 'Consolas', 'Malgun Gothic', monospace; font-size: 14px; font-weight: bold; fill: #ffffff; }
+      .cls-stereo { font-family: 'Consolas', monospace; font-size: 11px; fill: #cbd5e1; }
+      .cls-text { font-family: 'Consolas', 'Malgun Gothic', monospace; font-size: 11.5px; fill: #e2e8f0; }
+      .divider { stroke: #475569; stroke-width: 1; }
+      .line-inherit { stroke: #34d399; stroke-width: 1.8; fill: none; marker-end: url(#arrow-inherit); }
+      .line-impl { stroke: #38bdf8; stroke-width: 1.8; stroke-dasharray: 5,4; fill: none; marker-end: url(#arrow-impl); }
+      .line-comp { stroke: #fbbf24; stroke-width: 1.8; fill: none; marker-start: url(#diamond-filled); marker-end: url(#arrow-open); }
+      .line-assoc { stroke: #94a3b8; stroke-width: 1.5; fill: none; marker-end: url(#arrow-open); }
+      .line-dep { stroke: #a78bfa; stroke-width: 1.5; stroke-dasharray: 4,3; fill: none; marker-end: url(#arrow-open); }
+      .rel-label { font-family: 'Malgun Gothic', sans-serif; font-size: 11px; fill: #cbd5e1; }
+    </style>
+    <marker id="arrow-inherit" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-impl" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+    </marker>
+    <marker id="diamond-filled" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto">
+      <path d="M 1 5 L 7 1 L 13 5 L 7 9 z" fill="#fbbf24" stroke="#fbbf24" stroke-width="1"/>
+    </marker>
+  </defs>
+
+  <rect width="1440" height="980" class="bg"/>
+  <text x="30" y="38" class="title">ConsoleActionEngine (.NET 9.0) — 게임 로직 클래스 다이어그램</text>
+  <text x="30" y="60" class="subtitle">더블 버퍼링 렌더러, 입력 시스템, 컴포넌트 기반 엔티티/충돌/애니메이션, 씬 루프(Title → Game → Result → Shop) 아키텍처</text>
+
+  <!-- Legend -->
+  <g transform="translate(880, 22)">
+    <rect x="0" y="0" width="530" height="44" rx="6" fill="#1e293b" stroke="#334155"/>
+    <line x1="15" y1="22" x2="50" y2="22" class="line-inherit"/>
+    <text x="58" y="26" class="rel-label">상속 (Extends)</text>
+    <line x1="145" y1="22" x2="180" y2="22" class="line-impl"/>
+    <text x="188" y="26" class="rel-label">구현 (Implements)</text>
+    <line x1="295" y1="22" x2="335" y2="22" class="line-comp"/>
+    <text x="343" y="26" class="rel-label">합성 (Composition)</text>
+    <line x1="445" y1="22" x2="480" y2="22" class="line-dep"/>
+    <text x="488" y="26" class="rel-label">전환</text>
+  </g>
+
+  <!-- Group 1: Core Engine & Rendering/Input -->
+  <rect x="25" y="80" width="430" height="390" class="group-box"/>
+  <text x="40" y="102" class="group-label">[1] 코어 엔진 / 렌더링 / 입력 계층</text>
+
+  <!-- Program -->
+  <g transform="translate(40, 115)">
+    <rect width="190" height="115" class="cls-box"/>
+    <rect width="190" height="28" fill="#0284c7" class="cls-header"/>
+    <text x="95" y="19" text-anchor="middle" class="cls-name">Program</text>
+    <line x1="0" y1="28" x2="190" y2="28" class="divider"/>
+    <text x="10" y="46" class="cls-text">- ScreenWidth : int = 80</text>
+    <text x="10" y="62" class="cls-text">- ScreenHeight : int = 25</text>
+    <line x1="0" y1="72" x2="190" y2="72" class="divider"/>
+    <text x="10" y="90" class="cls-text">+ Main(args) : void</text>
+    <text x="10" y="106" class="cls-text">  (deltaTime 루프 제어)</text>
+  </g>
+
+  <!-- Input -->
+  <g transform="translate(245, 115)">
+    <rect width="195" height="135" class="cls-box"/>
+    <rect width="195" height="28" fill="#0284c7" class="cls-header"/>
+    <text x="97" y="19" text-anchor="middle" class="cls-name">Input &lt;&lt;static&gt;&gt;</text>
+    <line x1="0" y1="28" x2="195" y2="28" class="divider"/>
+    <text x="10" y="46" class="cls-text">- _prev : Dict&lt;Key,bool&gt;</text>
+    <text x="10" y="62" class="cls-text">- _curr : Dict&lt;Key,bool&gt;</text>
+    <line x1="0" y1="72" x2="195" y2="72" class="divider"/>
+    <text x="10" y="88" class="cls-text">+ Update() : void</text>
+    <text x="10" y="103" class="cls-text">+ GetKeyDown(k) : bool</text>
+    <text x="10" y="117" class="cls-text">+ GetKey(k) : bool</text>
+    <text x="10" y="131" class="cls-text">+ GetKeyUp(k) : bool</text>
+  </g>
+
+  <!-- ConsoleRenderer -->
+  <g transform="translate(40, 265)">
+    <rect width="230" height="190" class="cls-box"/>
+    <rect width="230" height="28" fill="#0284c7" class="cls-header"/>
+    <text x="115" y="19" text-anchor="middle" class="cls-name">ConsoleRenderer</text>
+    <line x1="0" y1="28" x2="230" y2="28" class="divider"/>
+    <text x="10" y="46" class="cls-text">+ Width, Height : int</text>
+    <text x="10" y="62" class="cls-text">- _hConsole : IntPtr</text>
+    <text x="10" y="78" class="cls-text">- _buffer : CHAR_INFO[]</text>
+    <line x1="0" y1="88" x2="230" y2="88" class="divider"/>
+    <text x="10" y="105" class="cls-text">+ Clear() : void</text>
+    <text x="10" y="121" class="cls-text">+ DrawText(x, y, txt, col)</text>
+    <text x="10" y="137" class="cls-text">+ DrawSprite(x, y, lines)</text>
+    <text x="10" y="153" class="cls-text">+ Render() : void</text>
+    <text x="10" y="169" class="cls-text">+ GetVisualWidth(str) : int</text>
+    <text x="10" y="184" class="cls-text">+ IsWideChar(c) : bool</text>
+  </g>
+
+  <!-- NativeMethods -->
+  <g transform="translate(285, 285)">
+    <rect width="155" height="150" class="cls-box"/>
+    <rect width="155" height="28" fill="#334155" class="cls-header"/>
+    <text x="77" y="19" text-anchor="middle" class="cls-name">NativeMethods</text>
+    <line x1="0" y1="28" x2="155" y2="28" class="divider"/>
+    <text x="10" y="46" class="cls-text">+ LVB_LEADING_BYTE</text>
+    <text x="10" y="62" class="cls-text">+ LVB_TRAILING_BYTE</text>
+    <line x1="0" y1="72" x2="155" y2="72" class="divider"/>
+    <text x="10" y="90" class="cls-text">+ GetStdHandle()</text>
+    <text x="10" y="106" class="cls-text">+ WriteConsoleOutputW()</text>
+    <text x="10" y="122" class="cls-text">+ GetAsyncKeyState()</text>
+    <text x="10" y="138" class="cls-text">[Struct] CHAR_INFO</text>
+  </g>
+
+  <!-- Group 2: Entity & Component Architecture -->
+  <rect x="480" y="80" width="935" height="515" class="group-box"/>
+  <text x="495" y="102" class="group-label">[2] 컴포넌트 기반 엔티티, 충돌(AABB), 애니메이션 &amp; 전투 시스템</text>
+
+  <!-- GameObject -->
+  <g transform="translate(500, 125)">
+    <rect width="235" height="185" class="cls-box"/>
+    <rect width="235" height="28" fill="#d97706" class="cls-header"/>
+    <text x="117" y="19" text-anchor="middle" class="cls-name">GameObject</text>
+    <line x1="0" y1="28" x2="235" y2="28" class="divider"/>
+    <text x="10" y="46" class="cls-text">+ Name, Tag : string</text>
+    <text x="10" y="62" class="cls-text">+ X, Y : float</text>
+    <text x="10" y="78" class="cls-text">+ IsActive : bool</text>
+    <text x="10" y="94" class="cls-text">- _components : List&lt;Component&gt;</text>
+    <line x1="0" y1="104" x2="235" y2="104" class="divider"/>
+    <text x="10" y="122" class="cls-text">+ AddComponent&lt;T&gt;(c) : T</text>
+    <text x="10" y="138" class="cls-text">+ GetComponent&lt;T&gt;() : T?</text>
+    <text x="10" y="154" class="cls-text">+ Update(dt : float) : void</text>
+    <text x="10" y="170" class="cls-text">+ Render(renderer) : void</text>
+  </g>
+
+  <!-- Component (Abstract) -->
+  <g transform="translate(825, 125)">
+    <rect width="220" height="130" class="cls-box"/>
+    <rect width="220" height="36" fill="#059669" class="cls-header"/>
+    <text x="110" y="14" text-anchor="middle" class="cls-stereo">&lt;&lt;abstract&gt;&gt;</text>
+    <text x="110" y="30" text-anchor="middle" class="cls-name">Component</text>
+    <line x1="0" y1="36" x2="220" y2="36" class="divider"/>
+    <text x="10" y="54" class="cls-text">+ Owner : GameObject</text>
+    <line x1="0" y1="64" x2="220" y2="64" class="divider"/>
+    <text x="10" y="84" class="cls-text">+ Update(dt : float) : void</text>
+    <text x="10" y="102" class="cls-text">+ Render(renderer) : void</text>
+  </g>
+
+  <!-- PlayerActionState Enum -->
+  <g transform="translate(1140, 120)">
+    <rect width="250" height="145" class="cls-box"/>
+    <rect width="250" height="34" fill="#4f46e5" class="cls-header"/>
+    <text x="125" y="13" text-anchor="middle" class="cls-stereo">&lt;&lt;enum&gt;&gt;</text>
+    <text x="125" y="28" text-anchor="middle" class="cls-name">PlayerActionState</text>
+    <line x1="0" y1="34" x2="250" y2="34" class="divider"/>
+    <text x="12" y="52" class="cls-text">Idle, Walk</text>
+    <text x="12" y="70" class="cls-text">Attack, CombatStance</text>
+    <text x="12" y="88" class="cls-text">Crouch_Idle, Crouch_Walk</text>
+    <text x="12" y="106" class="cls-text">Crawl_Idle, Crawl_Move</text>
+    <text x="12" y="130" class="subtitle">(자세별 히트박스 높이 연동)</text>
+  </g>
+
+  <!-- SpriteAnimator -->
+  <g transform="translate(495, 355)">
+    <rect width="225" height="225" class="cls-box"/>
+    <rect width="225" height="28" fill="#059669" class="cls-header"/>
+    <text x="112" y="19" text-anchor="middle" class="cls-name">SpriteAnimator</text>
+    <line x1="0" y1="28" x2="225" y2="28" class="divider"/>
+    <text x="10" y="46" class="cls-text">+ Color : ConsoleColor</text>
+    <text x="10" y="62" class="cls-text">+ CurrentState : string</text>
+    <text x="10" y="78" class="cls-text">- _clips : Dict&lt;str, Clip&gt;</text>
+    <text x="10" y="94" class="cls-text">- _frameIndex : int</text>
+    <text x="10" y="110" class="cls-text">- _timer : float</text>
+    <line x1="0" y1="120" x2="225" y2="120" class="divider"/>
+    <text x="10" y="138" class="cls-text">+ AddClip(state, frames, fps)</text>
+    <text x="10" y="154" class="cls-text">+ Play(state : string) : void</text>
+    <text x="10" y="170" class="cls-text">+ GetCurrentFrame() : string[]</text>
+    <text x="10" y="186" class="cls-text">+ SyncColliderSize() : void</text>
+    <text x="10" y="202" class="cls-text">+ Update(dt) / Render(r)</text>
+  </g>
+
+  <!-- BoxCollider -->
+  <g transform="translate(735, 355)">
+    <rect width="210" height="205" class="cls-box"/>
+    <rect width="210" height="28" fill="#059669" class="cls-header"/>
+    <text x="105" y="19" text-anchor="middle" class="cls-name">BoxCollider</text>
+    <line x1="0" y1="28" x2="210" y2="28" class="divider"/>
+    <text x="10" y="46" class="cls-text">+ Width, Height : int</text>
+    <text x="10" y="62" class="cls-text">+ OffsetX, OffsetY : int</text>
+    <text x="10" y="78" class="cls-text">+ IsTrigger : bool</text>
+    <text x="10" y="94" class="cls-text">+ Left, Right : float</text>
+    <text x="10" y="110" class="cls-text">+ Top, Bottom : float</text>
+    <line x1="0" y1="120" x2="210" y2="120" class="divider"/>
+    <text x="10" y="140" class="cls-text">+ Intersects(other) : bool</text>
+    <text x="10" y="162" class="subtitle">※ SpriteAnimator의 프레임</text>
+    <text x="10" y="178" class="subtitle">   크기에 맞춰 Width/Height</text>
+    <text x="10" y="194" class="subtitle">   자동 동기화 (AABB 충돌)</text>
+  </g>
+
+  <!-- PlayerController -->
+  <g transform="translate(960, 355)">
+    <rect width="235" height="225" class="cls-box"/>
+    <rect width="235" height="28" fill="#059669" class="cls-header"/>
+    <text x="117" y="19" text-anchor="middle" class="cls-name">PlayerController</text>
+    <line x1="0" y1="28" x2="235" y2="28" class="divider"/>
+    <text x="10" y="46" class="cls-text">+ State : PlayerActionState</text>
+    <text x="10" y="62" class="cls-text">+ Hp, MaxHp : int</text>
+    <text x="10" y="78" class="cls-text">+ AttackPower : int</text>
+    <text x="10" y="94" class="cls-text">+ MoveSpeed : float</text>
+    <text x="10" y="110" class="cls-text">+ Facing : int</text>
+    <line x1="0" y1="120" x2="235" y2="120" class="divider"/>
+    <text x="10" y="138" class="cls-text">+ Update(dt : float) : void</text>
+    <text x="10" y="154" class="cls-text">- ChangeState(next) : void</text>
+    <text x="10" y="170" class="cls-text">- AlignToGround(col) : void</text>
+    <text x="10" y="186" class="cls-text">- MoveHorizontal(dx, col)</text>
+    <text x="10" y="202" class="cls-text">- CheckMeleeHit() : void</text>
+  </g>
+
+  <!-- EnemyAI -->
+  <g transform="translate(1210, 355)">
+    <rect width="190" height="205" class="cls-box"/>
+    <rect width="190" height="28" fill="#059669" class="cls-header"/>
+    <text x="95" y="19" text-anchor="middle" class="cls-name">EnemyAI</text>
+    <line x1="0" y1="28" x2="190" y2="28" class="divider"/>
+    <text x="10" y="46" class="cls-text">+ Hp, MaxHp : int</text>
+    <text x="10" y="62" class="cls-text">+ RewardGold : int</text>
+    <text x="10" y="78" class="cls-text">- _player : GameObject</text>
+    <text x="10" y="94" class="cls-text">- _attackCooldown : float</text>
+    <line x1="0" y1="104" x2="190" y2="104" class="divider"/>
+    <text x="10" y="122" class="cls-text">+ TakeDamage(dmg) : void</text>
+    <text x="10" y="138" class="cls-text">+ Update(dt : float) : void</text>
+    <text x="10" y="162" class="subtitle">※ Crawl(엎드림) 상태인</text>
+    <text x="10" y="178" class="subtitle">   플레이어 상단 공격 회피</text>
+  </g>
+
+  <!-- Group 3: Game Loop & Scene Management -->
+  <rect x="25" y="615" width="1390" height="340" class="group-box"/>
+  <text x="40" y="638" class="group-label">[3] 게임 진행 루프 (Title → Game → Result → Shop → Game)</text>
+
+  <!-- PlayerProgress -->
+  <g transform="translate(45, 665)">
+    <rect width="235" height="175" class="cls-box"/>
+    <rect width="235" height="28" fill="#7c3aed" class="cls-header"/>
+    <text x="117" y="19" text-anchor="middle" class="cls-name">PlayerProgress</text>
+    <line x1="0" y1="28" x2="235" y2="28" class="divider"/>
+    <text x="10" y="48" class="cls-text">+ Stage : int = 1</text>
+    <text x="10" y="66" class="cls-text">+ Gold : int = 50</text>
+    <text x="10" y="84" class="cls-text">+ BonusHp : int = 0</text>
+    <text x="10" y="102" class="cls-text">+ BonusAtk : int = 0</text>
+    <text x="10" y="120" class="cls-text">+ LastStageCleared : bool</text>
+    <text x="10" y="138" class="cls-text">+ LastEarnedGold : int</text>
+    <text x="10" y="162" class="subtitle">(씬 간 영구 상태 및 재화 공유)</text>
+  </g>
+
+  <!-- IScene -->
+  <g transform="translate(650, 650)">
+    <rect width="240" height="115" class="cls-box"/>
+    <rect width="240" height="36" fill="#0284c7" class="cls-header"/>
+    <text x="120" y="14" text-anchor="middle" class="cls-stereo">&lt;&lt;interface&gt;&gt;</text>
+    <text x="120" y="30" text-anchor="middle" class="cls-name">IScene</text>
+    <line x1="0" y1="36" x2="240" y2="36" class="divider"/>
+    <text x="10" y="56" class="cls-text">+ Enter() : void</text>
+    <text x="10" y="74" class="cls-text">+ Update(dt : float) : IScene?</text>
+    <text x="10" y="92" class="cls-text">+ Render(renderer) : void</text>
+  </g>
+
+  <!-- TitleScene -->
+  <g transform="translate(320, 815)">
+    <rect width="230" height="115" class="cls-box"/>
+    <rect width="230" height="28" fill="#2563eb" class="cls-header"/>
+    <text x="115" y="19" text-anchor="middle" class="cls-name">TitleScene</text>
+    <line x1="0" y1="28" x2="230" y2="28" class="divider"/>
+    <text x="10" y="48" class="cls-text">- _progress : PlayerProgress</text>
+    <text x="10" y="66" class="cls-text">- _blinkTimer : float</text>
+    <text x="10" y="92" class="cls-text">Enter 입력 시 → GameScene</text>
+  </g>
+
+  <!-- GameScene -->
+  <g transform="translate(595, 815)">
+    <rect width="250" height="115" class="cls-box"/>
+    <rect width="250" height="28" fill="#2563eb" class="cls-header"/>
+    <text x="125" y="19" text-anchor="middle" class="cls-name">GameScene</text>
+    <line x1="0" y1="28" x2="250" y2="28" class="divider"/>
+    <text x="10" y="48" class="cls-text">- _objects : List&lt;GameObject&gt;</text>
+    <text x="10" y="66" class="cls-text">- _player : GameObject</text>
+    <text x="10" y="92" class="cls-text">승리/패배 시 → ResultScene</text>
+  </g>
+
+  <!-- ResultScene -->
+  <g transform="translate(890, 815)">
+    <rect width="235" height="115" class="cls-box"/>
+    <rect width="235" height="28" fill="#2563eb" class="cls-header"/>
+    <text x="117" y="19" text-anchor="middle" class="cls-name">ResultScene</text>
+    <line x1="0" y1="28" x2="235" y2="28" class="divider"/>
+    <text x="10" y="48" class="cls-text">- _progress : PlayerProgress</text>
+    <text x="10" y="66" class="cls-text">+ 보상 골드 및 클리어 정산</text>
+    <text x="10" y="92" class="cls-text">Enter 입력 시 → ShopScene</text>
+  </g>
+
+  <!-- ShopScene -->
+  <g transform="translate(1165, 815)">
+    <rect width="230" height="115" class="cls-box"/>
+    <rect width="230" height="28" fill="#2563eb" class="cls-header"/>
+    <text x="115" y="19" text-anchor="middle" class="cls-name">ShopScene</text>
+    <line x1="0" y1="28" x2="230" y2="28" class="divider"/>
+    <text x="10" y="48" class="cls-text">- _progress : PlayerProgress</text>
+    <text x="10" y="66" class="cls-text">+ [1] 공격력 / [2] 체력 강화</text>
+    <text x="10" y="92" class="cls-text">Enter 입력 시 → GameScene</text>
+  </g>
+
+  <!-- Relationships -->
+  <!-- GameObject <-> Component -->
+  <line x1="735" y1="185" x2="825" y2="185" class="line-comp"/>
+  <text x="748" y="176" class="rel-label">1 : *</text>
+
+  <!-- Inheritance to Component -->
+  <path d="M 607 355 L 607 325 L 935 325 L 935 255" class="line-inherit"/>
+  <path d="M 840 355 L 840 325 L 935 325" class="line-inherit"/>
+  <path d="M 1077 355 L 1077 325 L 935 325" class="line-inherit"/>
+  <path d="M 1305 355 L 1305 325 L 935 325" class="line-inherit"/>
+
+  <!-- SpriteAnimator <-> BoxCollider Sync -->
+  <line x1="720" y1="455" x2="735" y2="455" class="line-assoc"/>
+
+  <!-- PlayerController -> PlayerActionState -->
+  <path d="M 1150 355 L 1150 300 L 1265 300 L 1265 265" class="line-assoc"/>
+
+  <!-- ConsoleRenderer -> NativeMethods -->
+  <line x1="270" y1="360" x2="285" y2="360" class="line-assoc"/>
+
+  <!-- Program -> ConsoleRenderer & IScene -->
+  <line x1="135" y1="230" x2="135" y2="265" class="line-assoc"/>
+  <path d="M 40 180 L 15 180 L 15 602 L 770 602 L 770 650" class="line-assoc"/>
+
+  <!-- IScene Implementations -->
+  <path d="M 435 815 L 435 788 L 770 788 L 770 765" class="line-impl"/>
+  <path d="M 720 815 L 720 788" class="line-impl"/>
+  <path d="M 1007 815 L 1007 788 L 770 788" class="line-impl"/>
+  <path d="M 1280 815 L 1280 788 L 770 788" class="line-impl"/>
+
+  <!-- Scene Transition Flow Arrows -->
+  <line x1="550" y1="875" x2="595" y2="875" class="line-dep"/>
+  <line x1="845" y1="875" x2="890" y2="875" class="line-dep"/>
+  <line x1="1125" y1="875" x2="1165" y2="875" class="line-dep"/>
+  <!-- Loop back ShopScene -> GameScene -->
+  <path d="M 1280 930 L 1280 946 L 720 946 L 720 930" class="line-dep"/>
+  <text x="955" y="942" class="rel-label">다음 스테이지 반복 루프 (Shop → Game)</text>
+
+  <!-- GameScene -> GameObject -->
+  <path d="M 620 815 L 620 775 L 470 775 L 470 215 L 500 215" class="line-assoc"/>
+</svg>

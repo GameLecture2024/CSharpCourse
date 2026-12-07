@@ -1,0 +1,14 @@
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\bin\Debug\net9.0\ConsoleActionEngine.exe
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\bin\Debug\net9.0\ConsoleActionEngine.deps.json
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\bin\Debug\net9.0\ConsoleActionEngine.runtimeconfig.json
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\bin\Debug\net9.0\ConsoleActionEngine.dll
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\bin\Debug\net9.0\ConsoleActionEngine.pdb
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\obj\Debug\net9.0\ConsoleActionEngine.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\obj\Debug\net9.0\ConsoleActionEngine.AssemblyInfoInputs.cache
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\obj\Debug\net9.0\ConsoleActionEngine.AssemblyInfo.cs
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\obj\Debug\net9.0\ConsoleActionEngine.csproj.CoreCompileInputs.cache
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\obj\Debug\net9.0\ConsoleActionEngine.dll
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\obj\Debug\net9.0\refint\ConsoleActionEngine.dll
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\obj\Debug\net9.0\ConsoleActionEngine.pdb
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\obj\Debug\net9.0\ConsoleActionEngine.genruntimeconfig.cache
+C:\Users\Administrator\Desktop\ConsoleActionEngine_NET9\ConsoleActionEngine\obj\Debug\net9.0\ref\ConsoleActionEngine.dll

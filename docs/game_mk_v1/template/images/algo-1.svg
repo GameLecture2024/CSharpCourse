@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" width="1120" height="760">
+  <defs>
+    <style>
+      .bg { fill: #0f172a; }
+      .panel { fill: #1e293b; stroke: #334155; stroke-width: 1.5; rx: 12; }
+      .title { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 22px; font-weight: bold; fill: #f8fafc; }
+      .subtitle { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 13px; fill: #94a3b8; }
+      .step-num { font-family: 'Consolas', monospace; font-size: 13px; font-weight: bold; fill: #0f172a; }
+      .box-title { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 15px; font-weight: bold; fill: #f1f5f9; }
+      .box-text { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 12.5px; fill: #cbd5e1; }
+      .code-text { font-family: 'Consolas', 'Courier New', monospace; font-size: 12px; fill: #e2e8f0; }
+      .diamond-text { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 13px; font-weight: bold; fill: #fef08a; }
+      .edge-label { font-family: 'Consolas', 'Malgun Gothic', sans-serif; font-size: 12px; font-weight: bold; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrowhead); }
+      .arrow-yes { stroke: #22c55e; stroke-width: 2; fill: none; marker-end: url(#arrowhead-yes); }
+      .arrow-no { stroke: #f97316; stroke-width: 2; fill: none; marker-end: url(#arrowhead-no); }
+      .arrow-sync { stroke: #38bdf8; stroke-width: 2; stroke-dasharray: 5,4; fill: none; marker-end: url(#arrowhead-sync); }
+    </style>
+
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+    </marker>
+    <marker id="arrowhead-yes" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#22c55e" />
+    </marker>
+    <marker id="arrowhead-no" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#f97316" />
+    </marker>
+    <marker id="arrowhead-sync" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#38bdf8" />
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect class="bg" width="1120" height="760" />
+
+  <!-- Header -->
+  <text x="36" y="42" class="title">[Algo-1] 플레이어 상태 전이(FSM) 및 스프라이트·히트박스 타이밍 동기화 알고리즘</text>
+  <text x="36" y="66" class="subtitle">PlayerController.Update(float dt) 매 프레임 실행 파이프라인 — 시간 복잡도: O(1)</text>
+
+  <!-- Left Section: Step 1 & Step 2 Flowchart -->
+  <rect x="30" y="86" width="660" height="644" class="panel" />
+  <text x="50" y="114" class="box-title" fill="#38bdf8">1. 프레임 업데이트 및 상태 머신(FSM) 파이프라인</text>
+
+  <!-- Start Node -->
+  <rect x="260" y="132" width="200" height="38" rx="19" fill="#0284c7" stroke="#38bdf8" stroke-width="1.5" />
+  <text x="360" y="156" text-anchor="middle" class="box-title">Update(deltaTime) 시작</text>
+
+  <line x1="360" y1="170" x2="360" y2="196" class="arrow" />
+
+  <!-- STEP 1 Badge -->
+  <rect x="48" y="198" width="66" height="22" rx="4" fill="#f59e0b" />
+  <text x="81" y="213" text-anchor="middle" class="step-num">STEP 1</text>
+
+  <!-- Decision 1: State == Attack? -->
+  <polygon points="360,198 485,244 360,290 235,244" fill="#1e1b4b" stroke="#eab308" stroke-width="2" />
+  <text x="360" y="241" text-anchor="middle" class="diamond-text">State == Attack ?</text>
+  <text x="360" y="257" text-anchor="middle" class="subtitle">(공격 잠금 상태 확인)</text>
+
+  <!-- Step 1 YES Branch (Left) -->
+  <polyline points="235,244 135,244 135,305" class="arrow-yes" />
+  <text x="185" y="236" text-anchor="middle" class="edge-label" fill="#22c55e">YES (공격 중)</text>
+
+  <rect x="48" y="307" width="195" height="118" rx="8" fill="#172554" stroke="#3b82f6" stroke-width="1.5" />
+  <text x="60" y="328" class="box-title" fill="#93c5fd">공격 타이머 &amp; 1회 타격</text>
+  <text x="60" y="349" class="code-text">_stateTimer -= dt;</text>
+  <text x="60" y="367" class="code-text">CheckMeleeHit(); // 1회 제한</text>
+  <text x="60" y="388" class="box-text">• _stateTimer &lt;= 0 이면</text>
+  <text x="68" y="405" class="code-text" fill="#fde047">→ CombatStance (2.5s)</text>
+
+  <!-- Step 1 Early Exit to Step 3 -->
+  <polyline points="135,425 135,668 248,668" class="arrow-yes" />
+  <text x="144" y="545" class="edge-label" fill="#60a5fa">조기 반환</text>
+  <text x="144" y="562" class="edge-label" fill="#60a5fa">(입력 차단)</text>
+
+  <!-- Step 1 NO Branch (Down to Step 2) -->
+  <line x1="360" y1="290" x2="360" y2="332" class="arrow-no" />
+  <text x="392" y="315" class="edge-label" fill="#f97316">NO</text>
+
+  <!-- STEP 2 Badge -->
+  <rect x="260" y="335" width="66" height="22" rx="4" fill="#10b981" />
+  <text x="293" y="350" text-anchor="middle" class="step-num">STEP 2</text>
+
+  <!-- Step 2A: Attack Input -->
+  <rect x="260" y="362" width="405" height="66" rx="8" fill="#0f291e" stroke="#10b981" stroke-width="1.5" />
+  <text x="274" y="383" class="box-title" fill="#6ee7b7">2-A. 공격 입력 검사 (Stand / CombatStance 가능)</text>
+  <text x="274" y="403" class="code-text">if (GetKeyDown(Z || Space)) → State = Attack (0.25s)</text>
+  <text x="274" y="419" class="box-text">_hasDealtDamageThisSwing = false; 초기화 후 즉시 공격 돌입</text>
+
+  <line x1="462" y1="428" x2="462" y2="448" class="arrow" />
+
+  <!-- Step 2B: Stance Change -->
+  <rect x="260" y="450" width="405" height="74" rx="8" fill="#0f291e" stroke="#10b981" stroke-width="1.5" />
+  <text x="274" y="471" class="box-title" fill="#6ee7b7">2-B. 자세 계층 전이 (단발 입력 GetKeyDown)</text>
+  <text x="274" y="492" class="code-text">Down 키 : Stand ──▶ Crouch ──▶ Crawl (자세 낮추기)</text>
+  <text x="274" y="511" class="code-text">Up   키 : Crawl ──▶ Crouch ──▶ Stand (자세 높이기)</text>
+
+  <line x1="462" y1="524" x2="462" y2="544" class="arrow" />
+
+  <!-- Step 2C: Movement & Speed -->
+  <rect x="260" y="546" width="405" height="80" rx="8" fill="#0f291e" stroke="#10b981" stroke-width="1.5" />
+  <text x="274" y="567" class="box-title" fill="#6ee7b7">2-C. 이동 상태(Idle ↔ Move) 및 속도 배율 적용</text>
+  <text x="274" y="587" class="code-text">GetKey(Left / Right) 지속 입력 → Walk / Move 전이</text>
+  <text x="274" y="605" class="box-text">• Stand: 1.0x  |  Crouch: 0.55x  |  Crawl: 0.30x 속도 적용</text>
+  <text x="274" y="620" class="box-text">• CombatStance 무입력 2.5초 경과 시 → Idle 자동 복귀</text>
+
+  <line x1="462" y1="626" x2="462" y2="646" class="arrow" />
+
+  <!-- STEP 3 Box -->
+  <rect x="250" y="648" width="415" height="66" rx="8" fill="#1e1b4b" stroke="#818cf8" stroke-width="2" />
+  <rect x="262" y="656" width="66" height="20" rx="4" fill="#818cf8" />
+  <text x="295" y="670" text-anchor="middle" class="step-num">STEP 3</text>
+  <text x="338" y="671" class="box-title" fill="#c7d2fe">지면 밀착 정렬 (AlignToGround)</text>
+  <text x="264" y="696" class="code-text" fill="#fde047">Owner.Y = _groundY - BoxCollider.Height;</text>
+
+  <!-- Right Section: Step 3 Visual Synchronization & Timeline -->
+  <rect x="710" y="86" width="380" height="360" class="panel" />
+  <text x="730" y="114" class="box-title" fill="#38bdf8">2. 스프라이트 · 히트박스 실시간 동기화</text>
+  <text x="730" y="135" class="subtitle">ChangeState() → Play() → SyncColliderSize()</text>
+
+  <!-- Sync Arrow from Step 2B to Right Panel -->
+  <path d="M 665 487 C 695 487, 685 260, 725 260" class="arrow-sync" />
+  <text x="688" y="370" class="edge-label" fill="#38bdf8" transform="rotate(-90 688 370)">상태 변경 시 즉시 호출</text>
+
+  <!-- Ground Reference Line in Visual Box -->
+  <rect x="730" y="152" width="340" height="215" rx="8" fill="#090d16" stroke="#334155" />
+  <line x1="745" y1="325" x2="1055" y2="325" stroke="#64748b" stroke-width="2" />
+  <text x="748" y="342" class="code-text" fill="#94a3b8">================ _groundY (Y=20) ================</text>
+
+  <!-- Stand Visual -->
+  <rect x="760" y="253" width="44" height="72" fill="rgba(34, 211, 238, 0.15)" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="3,2" />
+  <text x="782" y="274" text-anchor="middle" class="code-text" fill="#22d3ee"> O </text>
+  <text x="782" y="294" text-anchor="middle" class="code-text" fill="#22d3ee">/|\</text>
+  <text x="782" y="314" text-anchor="middle" class="code-text" fill="#22d3ee">/ \</text>
+  <text x="782" y="232" text-anchor="middle" class="box-text" font-weight="bold">Stand</text>
+  <text x="782" y="246" text-anchor="middle" class="code-text" fill="#38bdf8">3 x 3</text>
+
+  <!-- Crouch Visual -->
+  <rect x="865" y="277" width="44" height="48" fill="rgba(250, 204, 21, 0.15)" stroke="#facc15" stroke-width="1.5" stroke-dasharray="3,2" />
+  <text x="887" y="296" text-anchor="middle" class="code-text" fill="#facc15"> O </text>
+  <text x="887" y="316" text-anchor="middle" class="code-text" fill="#facc15">&lt;|&gt;</text>
+  <text x="887" y="256" text-anchor="middle" class="box-text" font-weight="bold">Crouch</text>
+  <text x="887" y="270" text-anchor="middle" class="code-text" fill="#facc15">3 x 2</text>
+
+  <!-- Crawl Visual -->
+  <rect x="965" y="301" width="64" height="24" fill="rgba(74, 222, 128, 0.15)" stroke="#4ade80" stroke-width="1.5" stroke-dasharray="3,2" />
+  <text x="997" y="318" text-anchor="middle" class="code-text" fill="#4ade80">__o&gt;</text>
+  <text x="997" y="280" text-anchor="middle" class="box-text" font-weight="bold">Crawl</text>
+  <text x="997" y="294" text-anchor="middle" class="code-text" fill="#4ade80">4 x 1 (회피)</text>
+
+  <text x="732" y="392" class="box-text">• 점선 박스: 스프라이트 크기에 맞춰 자동 계산된 BoxCollider</text>
+  <text x="732" y="412" class="box-text">• 높이가 줄어도 하단 기준(_groundY - Height)으로 공중 부양 방지</text>
+  <text x="732" y="432" class="box-text">• Crawl(4x1) 전환 시 적의 상단 공격 판정을 물리적으로 회피</text>
+
+  <!-- Right Bottom Section: Attack Timing Diagram -->
+  <rect x="710" y="464" width="380" height="266" class="panel" />
+  <text x="730" y="492" class="box-title" fill="#38bdf8">3. 공격 및 전투 자세 타이밍 제어 (Timeline)</text>
+  <text x="730" y="513" class="subtitle">프레임 드랍과 무관하게 deltaTime 누적 차감으로 정밀 제어</text>
+
+  <!-- Timeline Bar -->
+  <text x="730" y="544" class="code-text" fill="#cbd5e1">Z / Space 입력</text>
+  <line x1="735" y1="552" x2="735" y2="615" stroke="#f43f5e" stroke-width="2" />
+
+  <!-- Attack Phase -->
+  <rect x="735" y="560" width="110" height="36" fill="#be123c" stroke="#fb7185" stroke-width="1.5" />
+  <text x="790" y="576" text-anchor="middle" class="box-title" font-size="13">Attack</text>
+  <text x="790" y="591" text-anchor="middle" class="code-text" font-size="11">0.25s 잠금</text>
+
+  <!-- CombatStance Phase -->
+  <rect x="845" y="560" width="150" height="36" fill="#b45309" stroke="#fbbf24" stroke-width="1.5" />
+  <text x="920" y="576" text-anchor="middle" class="box-title" font-size="13">CombatStance</text>
+  <text x="920" y="591" text-anchor="middle" class="code-text" font-size="11">2.50s 대기</text>
+
+  <!-- Idle Phase -->
+  <rect x="995" y="560" width="75" height="36" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+  <text x="1032" y="582" text-anchor="middle" class="box-title" font-size="13">Idle</text>
+
+  <!-- Hit Flag Callout -->
+  <circle cx="760" cy="578" r="5" fill="#fef08a" />
+  <line x1="760" y1="583" x2="760" y2="625" stroke="#fef08a" stroke-width="1.5" />
+  <text x="732" y="640" class="code-text" fill="#fef08a">★ 첫 충돌 프레임: 1회 데미지 적용</text>
+  <text x="748" y="657" class="code-text" fill="#94a3b8">(_hasDealtDamageThisSwing = true)</text>
+
+  <text x="732" y="685" class="box-text">• 0.25초 동안 중복 공격 및 자세 변경 잠금</text>
+  <text x="732" y="704" class="box-text">• 2.50초 내 재공격 시 선딜 없이 즉시 연계 가능</text>
+  <text x="732" y="721" class="box-text">• 시간 만료 시 자동 전투 해제(Idle 복귀)</text>
+</svg>

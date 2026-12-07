@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Spine-Style Skeletal Animation Platformer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background-color: #12141d;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #ui-bar {
+    width: 960px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    background: #1e2230;
+    border-radius: 12px 12px 0 0;
+    border: 1px solid #2d3348;
+    border-bottom: none;
+  }
+  .controls-info { font-size: 13px; color: #94a3b8; }
+  .controls-info span {
+    background: #2d3348;
+    color: #fff;
+    padding: 3px 7px;
+    border-radius: 4px;
+    font-weight: bold;
+    margin: 0 2px;
+  }
+  .btn-group { display: flex; gap: 10px; }
+  button {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  button:hover { background: #2563eb; transform: translateY(-1px); }
+  button.secondary { background: #334155; }
+  button.secondary:hover { background: #475569; }
+  button.active { background: #10b981; }
+  canvas {
+    background: linear-gradient(180deg, #161925 0%, #23283b 100%);
+    border: 1px solid #2d3348;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<div id="ui-bar">
+  <div class="controls-info">
+    이동: <span>←</span><span>→</span> &nbsp;|&nbsp; 점프(2단): <span>Space</span> / <span>↑</span> &nbsp;|&nbsp; 대시: <span>Shift</span> &nbsp;|&nbsp; 공격: <span>Z</span>
+  </div>
+  <div class="btn-group">
+    <button id="btn-bones" class="secondary">🦴 뼈대(Bone) 구조 보기</button>
+    <button id="btn-download">💾 HTML 다운로드</button>
+  </div>
+</div>
+
+<canvas id="gameCanvas" width="960" height="540"></canvas>
+
+<script>
+class Bone {
+  constructor(name, parent = null, x = 0, y = 0, length = 20, angle = 0) {
+    this.name = name;
+    this.parent = parent;
+    this.children = [];
+    if (parent) parent.children.push(this);
+
+    this.x = x;
+    this.y = y;
+    this.length = length;
+    this.angle = angle;
+    this.targetAngle = angle;
+    this.scaleX = 1;
+    this.scaleY = 1;
+
+    this.worldX = 0;
+    this.worldY = 0;
+    this.worldAngle = 0;
+    this.worldScaleX = 1;
+    this.worldScaleY = 1;
+    this.endX = 0;
+    this.endY = 0;
+  }
+
+  updateWorldTransform(dt, blendSpeed = 18) {
+    this.angle += (this.targetAngle - this.angle) * Math.min(1, dt * blendSpeed);
+
+    if (this.parent) {
+      const p = this.parent;
+      const cos = Math.cos(p.worldAngle);
+      const sin = Math.sin(p.worldAngle);
+      
+      const lx = this.x * p.worldScaleX;
+      const ly = this.y * p.worldScaleY;
+      
+      this.worldX = p.worldX + (lx * cos - ly * sin);
+      this.worldY = p.worldY + (lx * sin + ly * cos);
+      this.worldAngle = p.worldAngle + this.angle;
+      this.worldScaleX = p.worldScaleX * this.scaleX;
+      this.worldScaleY = p.worldScaleY * this.scaleY;
+    } else {
+      this.worldX = this.x;
+      this.worldY = this.y;
+      this.worldAngle = this.angle;
+      this.worldScaleX = this.scaleX;
+      this.worldScaleY = this.scaleY;
+    }
+
+    this.endX = this.worldX + Math.cos(this.worldAngle) * this.length * this.worldScaleX;
+    this.endY = this.worldY + Math.sin(this.worldAngle) * this.length * this.worldScaleY;
+
+    for (let child of this.children) {
+      child.updateWorldTransform(dt, blendSpeed);
+    }
+  }
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let showBones = false;
+
+document.getElementById('btn-bones').addEventListener('click', (e) => {
+  showBones = !showBones;
+  e.target.classList.toggle('active', showBones);
+});
+
+document.getElementById('btn-download').addEventListener('click', () => {
+  const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  const blob = new Blob([htmlContent], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'spine_platformer_game.html';
+  a.click();
+});
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  if(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (!keys[e.code]) {
+    if (e.code === 'Space' || e.code === 'ArrowUp') player.jump();
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') player.dash();
+    if (e.code === 'KeyZ') player.attack();
+  }
+  keys[e.code] = true;
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+let particles = [];
+let slashTrails = [];
+let camera = { x: 0, y: 0, shake: 0 };
+
+function spawnParticles(x, y, color, count, speed = 150) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = Math.random() * speed;
+    particles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 50,
+      life: 0.3 + Math.random() * 0.3,
+      maxLife: 0.6,
+      size: 2 + Math.random() * 4,
+      color
+    });
+  }
+}
+
+class SkeletalPlayer {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = 1;
+    this.grounded = false;
+    this.jumpCount = 0;
+    
+    this.state = 'IDLE';
+    this.animTime = 0;
+    this.attackTimer = 0;
+    this.comboStep = 0;
+    this.dashTimer = 0;
+    this.squashX = 1;
+    this.squashY = 1;
+
+    this.buildSkeleton();
+  }
+
+  buildSkeleton() {
+    this.bones = {};
+    const addBone = (name, parent, x, y, len, ang) => {
+      const b = new Bone(name, parent, x, y, len, ang);
+      this.bones[name] = b;
+      return b;
+    };
+
+    const root = addBone('root', null, 0, 0, 0, 0);
+    const hip = addBone('hip', root, 0, -38, 12, -Math.PI / 2);
+    const torso = addBone('torso', hip, 12, 0, 22, 0);
+    const head = addBone('head', torso, 22, 0, 18, 0);
+
+    const scarf1 = addBone('scarf1', torso, 18, -4, 16, Math.PI * 0.8);
+    const scarf2 = addBone('scarf2', scarf1, 16, 0, 16, 0.2);
+    const scarf3 = addBone('scarf3', scarf2, 16, 0, 14, 0.2);
+
+    const armF = addBone('armF', torso, 18, 2, 16, Math.PI * 0.6);
+    const forearmF = addBone('forearmF', armF, 16, 0, 15, -0.4);
+    const sword = addBone('sword', forearmF, 14, 0, 48, -Math.PI / 2);
+
+    const armB = addBone('armB', torso, 18, -2, 16, Math.PI * 0.4);
+    const forearmB = addBone('forearmB', armB, 16, 0, 15, -0.3);
+
+    const thighF = addBone('thighF', hip, 0, 3, 18, Math.PI);
+    const calfF = addBone('calfF', thighF, 18, 0, 18, 0);
+
+    const thighB = addBone('thighB', hip, 0, -3, 18, Math.PI);
+    const calfB = addBone('calfB', thighB, 18, 0, 18, 0);
+  }
+
+  jump() {
+    if (this.grounded || this.jumpCount < 2) {
+      this.vy = -520;
+      this.grounded = false;
+      this.jumpCount++;
+      this.squashX = 0.7;
+      this.squashY = 1.35;
+      spawnParticles(this.x, this.y, '#60a5fa', 10, 100);
+    }
+  }
+
+  dash() {
+    if (this.dashTimer <= 0) {
+      this.dashTimer = 0.22;
+      this.vx = this.facing * 850;
+      this.vy = 0;
+      this.squashX = 1.4;
+      this.squashY = 0.65;
+      camera.shake = 5;
+      spawnParticles(this.x, this.y - 30, '#38bdf8', 15, 200);
+    }
+  }
+
+  attack() {
+    if (this.attackTimer <= 0.1) {
+      this.attackTimer = 0.32;
+      this.comboStep = (this.comboStep + 1) % 2;
+      this.vx = this.facing * 220;
+      camera.shake = 6;
+      
+      const hitX = this.x + this.facing * 55;
+      const hitY = this.y - 35;
+      enemies.forEach(en => {
+        if (Math.hypot(en.x - hitX, (en.y - 30) - hitY) < 65) {
+          en.takeDamage(this.facing);
+        }
+      });
+    }
+  }
+
+  update(dt, platforms) {
+    this.animTime += dt;
+
+    if (this.dashTimer > 0) {
+      this.dashTimer -= dt;
+    } else {
+      let moveDir = 0;
+      if (keys['ArrowLeft']) moveDir -= 1;
+      if (keys['ArrowRight']) moveDir += 1;
+
+      if (moveDir !== 0 && this.attackTimer <= 0.15) {
+        this.facing = moveDir;
+      }
+
+      const targetVx = moveDir * 320;
+      this.vx += (targetVx - this.vx) * Math.min(1, dt * 15);
+      this.vy += 1350 * dt;
+    }
+
+    if (this.attackTimer > 0) this.attackTimer -= dt;
+
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+
+    const wasGrounded = this.grounded;
+    this.grounded = false;
+
+    for (let p of platforms) {
+      if (this.x > p.x && this.x < p.x + p.w) {
+        if (this.vy >= 0 && this.y >= p.y && this.y - this.vy * dt <= p.y + 12) {
+          this.y = p.y;
+          this.vy = 0;
+          this.grounded = true;
+          this.jumpCount = 0;
+
+          if (!wasGrounded) {
+            this.squashX = 1.3;
+            this.squashY = 0.72;
+            spawnParticles(this.x, this.y, '#94a3b8', 8, 80);
+          }
+        }
+      }
+    }
+
+    if (this.x < 30) this.x = 30;
+    if (this.x > 930) this.x = 930;
+
+    this.squashX += (1 - this.squashX) * Math.min(1, dt * 14);
+    this.squashY += (1 - this.squashY) * Math.min(1, dt * 14);
+
+    this.updateAnimationPose(dt);
+  }
+
+  updateAnimationPose(dt) {
+    const b = this.bones;
+    const t = this.animTime;
+    const speedRatio = Math.min(1, Math.abs(this.vx) / 320);
+
+    b.root.x = this.x;
+    b.root.y = this.y;
+    b.root.scaleX = this.facing * this.squashX;
+    b.root.scaleY = this.squashY;
+
+    if (this.dashTimer > 0) this.state = 'DASH';
+    else if (this.attackTimer > 0) this.state = 'ATTACK';
+    else if (!this.grounded) this.state = this.vy < 0 ? 'JUMP' : 'FALL';
+    else if (Math.abs(this.vx) > 20) this.state = 'RUN';
+    else this.state = 'IDLE';
+
+    if (this.state === 'IDLE') {
+      const breath = Math.sin(t * 3.5);
+      b.hip.y = -38 + breath * 1.5;
+      b.hip.targetAngle = -Math.PI / 2 + 0.05;
+      b.torso.targetAngle = 0.08 + breath * 0.04;
+      b.head.targetAngle = -0.1 - breath * 0.04;
+
+      b.thighF.targetAngle = Math.PI - 0.15;
+      b.calfF.targetAngle = 0.25;
+      b.thighB.targetAngle = Math.PI + 0.15;
+      b.calfB.targetAngle = 0.15;
+
+      b.armF.targetAngle = Math.PI * 0.65 + breath * 0.05;
+      b.forearmF.targetAngle = -0.5;
+      b.sword.targetAngle = -Math.PI * 0.65;
+
+      b.armB.targetAngle = Math.PI * 0.35 - breath * 0.05;
+      b.forearmB.targetAngle = -0.4;
+    } 
+    else if (this.state === 'RUN') {
+      const cycle = t * 14;
+      const sin = Math.sin(cycle);
+      const cos = Math.cos(cycle);
+
+      b.hip.y = -37 + Math.abs(cos) * 4;
+      b.hip.targetAngle = -Math.PI / 2 + 0.22;
+      b.torso.targetAngle = 0.15 + sin * 0.05;
+      b.head.targetAngle = -0.32;
+
+      b.thighF.targetAngle = Math.PI + sin * 0.85 - 0.2;
+      b.calfF.targetAngle = Math.max(0.1, cos * 0.9 + 0.6);
+
+      b.thighB.targetAngle = Math.PI - sin * 0.85 - 0.2;
+      b.calfB.targetAngle = Math.max(0.1, -cos * 0.9 + 0.6);
+
+      b.armF.targetAngle = Math.PI * 0.75 - sin * 0.3;
+      b.forearmF.targetAngle = -0.6;
+      b.sword.targetAngle = -Math.PI * 0.75;
+
+      b.armB.targetAngle = Math.PI * 0.5 + sin * 0.6;
+      b.forearmB.targetAngle = -0.8;
+    }
+    else if (this.state === 'JUMP' || this.state === 'FALL') {
+      const isUp = this.state === 'JUMP';
+      b.hip.y = -38;
+      b.hip.targetAngle = -Math.PI / 2 + (isUp ? 0.1 : -0.1);
+      b.torso.targetAngle = isUp ? 0.15 : -0.15;
+      b.head.targetAngle = isUp ? -0.2 : 0.2;
+
+      b.thighF.targetAngle = Math.PI - (isUp ? 0.7 : 0.3);
+      b.calfF.targetAngle = isUp ? 1.1 : 0.4;
+      b.thighB.targetAngle = Math.PI + (isUp ? 0.3 : 0.5);
+      b.calfB.targetAngle = isUp ? 0.5 : 0.8;
+
+      b.armF.targetAngle = Math.PI * (isUp ? 0.8 : 0.3);
+      b.forearmF.targetAngle = -0.5;
+      b.sword.targetAngle = -Math.PI * 0.6;
+
+      b.armB.targetAngle = Math.PI * (isUp ? 0.2 : 0.8);
+      b.forearmB.targetAngle = -0.3;
+    }
+    else if (this.state === 'DASH') {
+      b.hip.y = -34;
+      b.hip.targetAngle = -Math.PI / 2 + 0.55;
+      b.torso.targetAngle = 0.25;
+      b.head.targetAngle = -0.65;
+
+      b.thighF.targetAngle = Math.PI - 0.8;
+      b.calfF.targetAngle = 1.2;
+      b.thighB.targetAngle = Math.PI + 0.7;
+      b.calfB.targetAngle = 0.3;
+
+      b.armF.targetAngle = Math.PI * 0.85;
+      b.forearmF.targetAngle = -0.2;
+      b.sword.targetAngle = -Math.PI * 0.85;
+    }
+    else if (this.state === 'ATTACK') {
+      const progress = 1 - (this.attackTimer / 0.32);
+      b.hip.y = -36;
+      b.hip.targetAngle = -Math.PI / 2 + 0.35;
+      b.torso.targetAngle = 0.3;
+      b.head.targetAngle = -0.45;
+
+      b.thighF.targetAngle = Math.PI - 0.55;
+      b.calfF.targetAngle = 0.6;
+      b.thighB.targetAngle = Math.PI + 0.55;
+      b.calfB.targetAngle = 0.2;
+
+      if (this.comboStep === 1) {
+        const swing = -0.8 + progress * 2.5;
+        b.armF.targetAngle = swing;
+        b.forearmF.targetAngle = 0.1;
+        b.sword.targetAngle = 0.2;
+      } else {
+        const swing = 1.6 - progress * 2.6;
+        b.armF.targetAngle = swing;
+        b.forearmF.targetAngle = -0.2;
+        b.sword.targetAngle = -0.2;
+      }
+
+      b.armB.targetAngle = Math.PI * 0.8;
+      b.forearmB.targetAngle = -0.7;
+    }
+
+    const windForce = (Math.abs(this.vx) * 0.0025) + (this.vy * 0.0012);
+    const wave = Math.sin(t * 16) * (0.12 + speedRatio * 0.25);
+    b.scarf1.targetAngle = Math.PI * 0.65 + windForce + wave;
+    b.scarf2.targetAngle = 0.15 + Math.cos(t * 16 - 0.8) * 0.25;
+    b.scarf3.targetAngle = 0.15 + Math.sin(t * 16 - 1.6) * 0.3;
+
+    const blend = this.state === 'ATTACK' || this.state === 'DASH' ? 35 : 16;
+    b.root.updateWorldTransform(dt, blend);
+
+    if (this.state === 'ATTACK' || this.state === 'DASH') {
+      slashTrails.push({
+        x1: b.sword.worldX, y1: b.sword.worldY,
+        x2: b.sword.endX, y2: b.sword.endY,
+        life: 0.18, maxLife: 0.18
+      });
+    }
+  }
+
+  draw(ctx) {
+    const b = this.bones;
+
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineCap = 'round';
+    [b.scarf1, b.scarf2, b.scarf3].forEach((sb, idx) => {
+      ctx.lineWidth = 10 - idx * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(sb.worldX, sb.worldY);
+      ctx.lineTo(sb.endX, sb.endY);
+      ctx.stroke();
+    });
+
+    this.drawLimb(ctx, b.armB, b.forearmB, '#475569', 7);
+    this.drawLimb(ctx, b.thighB, b.calfB, '#334155', 8);
+
+    ctx.save();
+    ctx.translate(b.hip.worldX, b.hip.worldY);
+    ctx.rotate(b.hip.worldAngle);
+    ctx.scale(b.hip.worldScaleX, b.hip.worldScaleY);
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(0, -8, 34, 16, 6);
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(22, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(b.head.worldX, b.head.worldY);
+    ctx.rotate(b.head.worldAngle);
+    ctx.scale(b.head.worldScaleX, b.head.worldScaleY);
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(10, 0, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 10;
+    ctx.fillRect(10, -8, 11, 5);
+    ctx.restore();
+
+    this.drawLimb(ctx, b.thighF, b.calfF, '#64748b', 8);
+
+    ctx.save();
+    ctx.translate(b.sword.worldX, b.sword.worldY);
+    ctx.rotate(b.sword.worldAngle);
+    ctx.scale(b.sword.worldScaleX, b.sword.worldScaleY);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    ctx.lineTo(42, -5);
+    ctx.lineTo(52, 0);
+    ctx.lineTo(42, 5);
+    ctx.lineTo(0, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(6, -1.5, 36, 3);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(-6, -7, 8, 14);
+    ctx.restore();
+
+    this.drawLimb(ctx, b.armF, b.forearmF, '#94a3b8', 7);
+
+    if (showBones) {
+      this.drawSkeletonDebug(ctx, b.root);
+    }
+  }
+
+  drawLimb(ctx, upper, lower, color, width) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(upper.worldX, upper.worldY);
+    ctx.lineTo(lower.worldX, lower.worldY);
+    ctx.lineTo(lower.endX, lower.endY);
+    ctx.stroke();
+  }
+
+  drawSkeletonDebug(ctx, bone) {
+    if (bone.length > 0) {
+      ctx.save();
+      ctx.translate(bone.worldX, bone.worldY);
+      ctx.rotate(bone.worldAngle);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.45)';
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(6, -3);
+      ctx.lineTo(bone.length * Math.abs(bone.worldScaleX), 0);
+      ctx.lineTo(6, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(bone.worldX, bone.worldY, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let child of bone.children) {
+      this.drawSkeletonDebug(ctx, child);
+    }
+  }
+}
+
+class SkeletalDummy {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.springAngle = 0;
+    this.springVel = 0;
+    this.flash = 0;
+  }
+  takeDamage(dir) {
+    this.springVel = dir * 16;
+    this.flash = 1;
+    spawnParticles(this.x, this.y - 35, '#fbbf24', 18, 250);
+  }
+  update(dt) {
+    const force = -180 * this.springAngle - 12 * this.springVel;
+    this.springVel += force * dt;
+    this.springAngle += this.springVel * dt;
+    if (this.flash > 0) this.flash -= dt * 5;
+  }
+  draw(ctx) {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-15, -6, 30, 6);
+    
+    ctx.rotate(this.springAngle);
+    ctx.fillStyle = this.flash > 0 ? '#ffffff' : '#92400e';
+    ctx.fillRect(-4, -55, 8, 50);
+    ctx.fillRect(-20, -42, 40, 6);
+    ctx.fillStyle = this.flash > 0 ? '#ffffff' : '#d97706';
+    ctx.beginPath();
+    ctx.arc(0, -60, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+const platforms = [
+  { x: 0, y: 480, w: 960, h: 60 },
+  { x: 140, y: 360, w: 200, h: 16 },
+  { x: 620, y: 360, w: 200, h: 16 },
+  { x: 380, y: 250, w: 200, h: 16 }
+];
+
+const player = new SkeletalPlayer(240, 300);
+const enemies = [
+  new SkeletalDummy(720, 480),
+  new SkeletalDummy(480, 250)
+];
+
+let lastTime = performance.now();
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  player.update(dt, platforms);
+  enemies.forEach(e => e.update(dt));
+
+  if (camera.shake > 0) camera.shake *= Math.pow(0.05, dt);
+
+  particles.forEach(p => {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 400 * dt;
+    p.life -= dt;
+  });
+  particles = particles.filter(p => p.life > 0);
+
+  slashTrails.forEach(t => t.life -= dt);
+  slashTrails = slashTrails.filter(t => t.life > 0);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  if (camera.shake > 0.2) {
+    ctx.translate((Math.random() - 0.5) * camera.shake, (Math.random() - 0.5) * camera.shake);
+  }
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+
+  platforms.forEach(p => {
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(p.x, p.y, p.w, 3);
+  });
+
+  if (slashTrails.length > 1) {
+    for (let i = 0; i < slashTrails.length - 1; i++) {
+      const t1 = slashTrails[i];
+      const t2 = slashTrails[i + 1];
+      const alpha = t1.life / t1.maxLife;
+      ctx.fillStyle = `rgba(56, 189, 248, ${alpha * 0.55})`;
+      ctx.beginPath();
+      ctx.moveTo(t1.x1, t1.y1);
+      ctx.lineTo(t1.x2, t1.y2);
+      ctx.lineTo(t2.x2, t2.y2);
+      ctx.lineTo(t2.x1, t2.y1);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  enemies.forEach(e => e.draw(ctx));
+  player.draw(ctx);
+
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.font = '12px monospace';
+  ctx.fillText(`ANIM STATE: ${player.state}`, 16, 24);
+
+  ctx.restore();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

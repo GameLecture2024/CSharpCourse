@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>트윈 애니메이션 플랫포머</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+  body {
+    background-color: #12141d;
+    color: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  .header {
+    width: 800px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding: 10px 16px;
+    background: #1e2230;
+    border-radius: 10px;
+    border: 1px solid #2e344b;
+  }
+  .title-area h1 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #38bdf8;
+  }
+  .title-area p {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .controls-info {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .badge {
+    background: #0f172a;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    font-weight: 600;
+  }
+  button {
+    background: #38bdf8;
+    color: #0f172a;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  button:hover {
+    background: #7dd3fc;
+  }
+  button:active {
+    transform: scale(0.96);
+  }
+  canvas {
+    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+    border-radius: 12px;
+    border: 2px solid #334155;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="title-area">
+    <h1>TWEEN PLATFORMER</h1>
+    <p>이동: ← → 또는 A D | 점프: Space / W / ↑ | 스프라이트 시트 없이 100% 트윈(Tween) 애니메이션만 사용</p>
+  </div>
+  <div class="controls-info">
+    <div class="badge" id="coinDisplay">코인: 0 / 6</div>
+    <div class="badge" id="stageDisplay">스테이지: 1</div>
+    <button id="downloadBtn">HTML 다운로드</button>
+  </div>
+</div>
+
+<canvas id="gameCanvas" width="800" height="480"></canvas>
+
+<script>
+// ==========================================
+// 1. 순수 트윈(Tween) 엔진 구현
+// ==========================================
+const Easing = {
+  linear: t => t,
+  easeOutQuad: t => t * (2 - t),
+  easeInOutQuad: t => t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t,
+  easeOutBack: t => {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  },
+  easeOutElastic: t => {
+    const c4 = (2 * Math.PI) / 3;
+    return t === 0 ? 0 : t === 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * c4) + 1;
+  },
+  easeInOutSine: t => -(Math.cos(Math.PI * t) - 1) / 2
+};
+
+class TweenManager {
+  constructor() {
+    this.tweens = [];
+  }
+
+  add({ target, props, duration, easing = Easing.easeOutQuad, yoyo = false, repeat = 0, onComplete = null }) {
+    const startValues = {};
+    for (const key in props) {
+      startValues[key] = target[key];
+    }
+    const tween = {
+      target,
+      startValues,
+      endValues: { ...props },
+      duration: Math.max(0.001, duration),
+      elapsed: 0,
+      easing,
+      yoyo,
+      repeat,
+      direction: 1,
+      onComplete,
+      finished: false
+    };
+    this.tweens.push(tween);
+    return tween;
+  }
+
+  removeByTarget(target) {
+    this.tweens = this.tweens.filter(tw => tw.target !== target);
+  }
+
+  update(dt) {
+    for (let i = this.tweens.length - 1; i >= 0; i--) {
+      const tw = this.tweens[i];
+      tw.elapsed += dt * tw.direction;
+
+      let progress = tw.elapsed / tw.duration;
+      let cycleEnded = false;
+
+      if (tw.direction === 1 && progress >= 1) {
+        progress = 1;
+        cycleEnded = true;
+      } else if (tw.direction === -1 && progress <= 0) {
+        progress = 0;
+        cycleEnded = true;
+      }
+
+      const eased = tw.easing(progress);
+      for (const key in tw.endValues) {
+        const s = tw.startValues[key];
+        const e = tw.endValues[key];
+        tw.target[key] = s + (e - s) * eased;
+      }
+
+      if (cycleEnded) {
+        if (tw.yoyo && tw.direction === 1) {
+          tw.direction = -1;
+        } else if (tw.repeat !== 0) {
+          if (tw.repeat > 0) tw.repeat--;
+          tw.direction = 1;
+          tw.elapsed = 0;
+        } else {
+          tw.finished = true;
+          if (tw.onComplete) tw.onComplete();
+          this.tweens.splice(i, 1);
+        }
+      }
+    }
+  }
+}
+
+const tweenManager = new TweenManager();
+
+// ==========================================
+// 2. HTML 자체 다운로드 기능
+// ==========================================
+document.getElementById("downloadBtn").addEventListener("click", () => {
+  const htmlSource = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  const blob = new Blob([htmlSource], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "tween-platformer-game.html";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+// ==========================================
+// 3. 게임 상태 및 레벨 데이터
+// ==========================================
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const keys = {};
+window.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+    e.preventDefault();
+  }
+});
+window.addEventListener("keyup", e => {
+  keys[e.code] = false;
+});
+
+const GRAVITY = 1550;
+const MOVE_SPEED = 290;
+const JUMP_FORCE = -620;
+
+let score = 0;
+let stageClear = false;
+let cameraShake = { x: 0, y: 0 };
+
+const player = {
+  x: 70,
+  y: 340,
+  w: 34,
+  h: 42,
+  vx: 0,
+  vy: 0,
+  grounded: false,
+  facing: 1,
+  // 트윈 전용 시각 변형 속성
+  anim: {
+    scaleX: 1,
+    scaleY: 1,
+    tilt: 0,
+    bobY: 0,
+    eyeBlink: 1
+  },
+  isMovingAnim: false
+};
+
+// 대기 상태(Idle) 호흡 트윈 루프
+function startIdleTween() {
+  tweenManager.removeByTarget(player.anim);
+  player.anim.tilt = 0;
+  tweenManager.add({
+    target: player.anim,
+    props: { scaleX: 1.05, scaleY: 0.95, bobY: 2 },
+    duration: 0.65,
+    easing: Easing.easeInOutSine,
+    yoyo: true,
+    repeat: -1
+  });
+}
+
+// 달리기(Run) 바운스 트윈 루프
+function startRunTween() {
+  tweenManager.removeByTarget(player.anim);
+  tweenManager.add({
+    target: player.anim,
+    props: { scaleX: 0.92, scaleY: 1.08, bobY: -5 },
+    duration: 0.14,
+    easing: Easing.easeOutQuad,
+    yoyo: true,
+    repeat: -1
+  });
+}
+
+// 점프 스트레치 트윈
+function triggerJumpTween() {
+  tweenManager.removeByTarget(player.anim);
+  player.anim.scaleX = 0.68;
+  player.anim.scaleY = 1.38;
+  player.anim.bobY = 0;
+  tweenManager.add({
+    target: player.anim,
+    props: { scaleX: 1, scaleY: 1 },
+    duration: 0.35,
+    easing: Easing.easeOutElastic
+  });
+}
+
+// 착지 스쿼시 트윈
+function triggerLandTween() {
+  tweenManager.removeByTarget(player.anim);
+  player.anim.scaleX = 1.36;
+  player.anim.scaleY = 0.66;
+  player.anim.bobY = 4;
+  tweenManager.add({
+    target: player.anim,
+    props: { scaleX: 1, scaleY: 1, bobY: 0 },
+    duration: 0.28,
+    easing: Easing.easeOutBack,
+    onComplete: () => {
+      if (Math.abs(player.vx) > 10) {
+        player.isMovingAnim = true;
+        startRunTween();
+      } else {
+        player.isMovingAnim = false;
+        startIdleTween();
+      }
+    }
+  });
+}
+
+// 주기적 눈 깜빡임 트윈
+setInterval(() => {
+  tweenManager.add({
+    target: player.anim,
+    props: { eyeBlink: 0.1 },
+    duration: 0.08,
+    easing: Easing.linear,
+    yoyo: true,
+    repeat: 0
+  });
+}, 3200);
+
+// 지형 및 발판
+const platforms = [
+  { x: 0, y: 430, w: 800, h: 50, color: "#334155" },
+  { x: 150, y: 345, w: 120, h: 18, color: "#475569", animY: 0 },
+  { x: 340, y: 275, w: 130, h: 18, color: "#475569", animY: 0 },
+  { x: 540, y: 215, w: 120, h: 18, color: "#475569", animY: 0 },
+  { x: 240, y: 155, w: 150, h: 18, color: "#475569", animY: 0 },
+  { x: 650, y: 120, w: 120, h: 18, color: "#0284c7", animY: 0 }
+];
+
+// 수집 코인 (모든 회전/부유 모션이 트윈으로 구동됨)
+let coins = [];
+let particles = [];
+
+const goal = {
+  x: 695,
+  y: 72,
+  w: 32,
+  h: 48,
+  pulseScale: 1,
+  glowAlpha: 0.4
+};
+
+function initLevel() {
+  tweenManager.tweens = [];
+  score = 0;
+  stageClear = false;
+  player.x = 60;
+  player.y = 350;
+  player.vx = 0;
+  player.vy = 0;
+  player.grounded = false;
+  player.isMovingAnim = false;
+  particles = [];
+
+  startIdleTween();
+
+  // 골인 지점 트윈 애니메이션
+  goal.pulseScale = 1;
+  goal.glowAlpha = 0.35;
+  tweenManager.add({
+    target: goal,
+    props: { pulseScale: 1.15, glowAlpha: 0.85 },
+    duration: 0.9,
+    easing: Easing.easeInOutSine,
+    yoyo: true,
+    repeat: -1
+  });
+
+  // 코인 생성 및 개별 트윈 적용
+  const coinPositions = [
+    { x: 210, y: 305 },
+    { x: 405, y: 235 },
+    { x: 600, y: 175 },
+    { x: 315, y: 115 },
+    { x: 480, y: 385 },
+    { x: 620, y: 385 }
+  ];
+
+  coins = coinPositions.map((pos, idx) => {
+    const c = {
+      x: pos.x,
+      y: pos.y,
+      baseY: pos.y,
+      radius: 11,
+      collected: false,
+      offsetY: 0,
+      scaleX: 1,
+      scaleY: 1,
+      alpha: 1
+    };
+
+    // 부유 트윈
+    tweenManager.add({
+      target: c,
+      props: { offsetY: -8 },
+      duration: 0.7 + idx * 0.08,
+      easing: Easing.easeInOutSine,
+      yoyo: true,
+      repeat: -1
+    });
+
+    // 3D 회전 느낌의 가로 스케일 트윈
+    tweenManager.add({
+      target: c,
+      props: { scaleX: 0.25 },
+      duration: 0.55,
+      easing: Easing.easeInOutQuad,
+      yoyo: true,
+      repeat: -1
+    });
+
+    return c;
+  });
+
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById("coinDisplay").textContent = `코인: ${score} / ${coins.length}`;
+  document.getElementById("stageDisplay").textContent = stageClear ? "클리어! (R키 재시작)" : "스테이지: 1";
+}
+
+// 파티클 생성 (트윈으로 이동 및 소멸)
+function spawnTweenParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+    const dist = 25 + Math.random() * 35;
+    const p = {
+      x,
+      y,
+      size: 5 + Math.random() * 4,
+      color,
+      alpha: 1
+    };
+    particles.push(p);
+
+    tweenManager.add({
+      target: p,
+      props: {
+        x: x + Math.cos(angle) * dist,
+        y: y + Math.sin(angle) * dist,
+        size: 0.1,
+        alpha: 0
+      },
+      duration: 0.4 + Math.random() * 0.2,
+      easing: Easing.easeOutQuad,
+      onComplete: () => {
+        particles = particles.filter(item => item !== p);
+      }
+    });
+  }
+}
+
+// 발판 밟았을 때 살짝 눌리는 트윈
+function bouncePlatform(plat) {
+  tweenManager.removeByTarget(plat);
+  plat.animY = 6;
+  tweenManager.add({
+    target: plat,
+    props: { animY: 0 },
+    duration: 0.35,
+    easing: Easing.easeOutElastic
+  });
+}
+
+// 화면 흔들림 트윈
+function shakeScreen(intensity = 6) {
+  tweenManager.removeByTarget(cameraShake);
+  cameraShake.x = intensity;
+  cameraShake.y = intensity * 0.7;
+  tweenManager.add({
+    target: cameraShake,
+    props: { x: 0, y: 0 },
+    duration: 0.25,
+    easing: Easing.easeOutElastic
+  });
+}
+
+// ==========================================
+// 4. 게임 업데이트 및 충돌 처리
+// ==========================================
+function update(dt) {
+  tweenManager.update(dt);
+
+  if (keys["KeyR"]) {
+    keys["KeyR"] = false;
+    initLevel();
+    return;
+  }
+
+  if (stageClear) return;
+
+  // 좌우 이동 입력
+  let moveDir = 0;
+  if (keys["ArrowLeft"] || keys["KeyA"]) moveDir -= 1;
+  if (keys["ArrowRight"] || keys["KeyD"]) moveDir += 1;
+
+  player.vx = moveDir * MOVE_SPEED;
+  if (moveDir !== 0) {
+    player.facing = moveDir;
+  }
+
+  // 이동 상태 전환 시 트윈 변경
+  if (player.grounded) {
+    const movingNow = Math.abs(player.vx) > 10;
+    if (movingNow && !player.isMovingAnim) {
+      player.isMovingAnim = true;
+      startRunTween();
+    } else if (!movingNow && player.isMovingAnim) {
+      player.isMovingAnim = false;
+      startIdleTween();
+    }
+  }
+
+  // 점프 입력
+  if ((keys["Space"] || keys["ArrowUp"] || keys["KeyW"]) && player.grounded) {
+    player.vy = JUMP_FORCE;
+    player.grounded = false;
+    player.isMovingAnim = false;
+    triggerJumpTween();
+    spawnTweenParticles(player.x + player.w / 2, player.y + player.h, "#94a3b8", 6);
+  }
+
+  // 중력 및 위치 적용
+  player.vy += GRAVITY * dt;
+  player.x += player.vx * dt;
+
+  // 화면 좌우 경계
+  if (player.x < 0) player.x = 0;
+  if (player.x + player.w > canvas.width) player.x = canvas.width - player.w;
+
+  const wasGrounded = player.grounded;
+  player.grounded = false;
+  player.y += player.vy * dt;
+
+  // 발판 충돌 검사 (위에서 아래로 착지)
+  for (const plat of platforms) {
+    const withinX = player.x + player.w > plat.x + 4 && player.x < plat.x + plat.w - 4;
+    const prevBottom = player.y + player.h - player.vy * dt;
+    const currBottom = player.y + player.h;
+
+    if (withinX && player.vy >= 0 && prevBottom <= plat.y + 8 && currBottom >= plat.y) {
+      player.y = plat.y - player.h;
+      if (!wasGrounded && player.vy > 180) {
+        triggerLandTween();
+        bouncePlatform(plat);
+        spawnTweenParticles(player.x + player.w / 2, plat.y, "#cbd5e1", 5);
+      }
+      player.vy = 0;
+      player.grounded = true;
+    }
+  }
+
+  // 코인 수집 검사
+  for (const c of coins) {
+    if (c.collected) continue;
+    const cx = c.x;
+    const cy = c.baseY + c.offsetY;
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2;
+    const dist = Math.hypot(cx - px, cy - py);
+
+    if (dist < c.radius + 20) {
+      c.collected = true;
+      score++;
+      updateHUD();
+      spawnTweenParticles(cx, cy, "#facc15", 10);
+
+      // 코인 획득 시 위로 튀어오르며 커지다 사라지는 트윈
+      tweenManager.removeByTarget(c);
+      tweenManager.add({
+        target: c,
+        props: { offsetY: c.offsetY - 45, scaleX: 1.8, scaleY: 1.8, alpha: 0 },
+        duration: 0.35,
+        easing: Easing.easeOutBack
+      });
+    }
+  }
+
+  // 목표 깃발 도달 검사
+  if (
+    player.x + player.w > goal.x &&
+    player.x < goal.x + goal.w &&
+    player.y + player.h > goal.y &&
+    player.y < goal.y + goal.h
+  ) {
+    stageClear = true;
+    updateHUD();
+    shakeScreen(8);
+    spawnTweenParticles(goal.x + goal.w / 2, goal.y + goal.h / 2, "#38bdf8", 24);
+    triggerJumpTween();
+  }
+}
+
+// ==========================================
+// 5. 렌더링 (트윈 변환 행렬 적용)
+// ==========================================
+function drawRoundedRect(x, y, w, h, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+}
+
+function render() {
+  ctx.save();
+  ctx.translate(
+    (Math.random() - 0.5) * cameraShake.x,
+    (Math.random() - 0.5) * cameraShake.y
+  );
+
+  ctx.clearRect(-20, -20, canvas.width + 40, canvas.height + 40);
+
+  // 배경 격자 장식
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx < canvas.width; gx += 40) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, canvas.height);
+    ctx.stroke();
+  }
+  for (let gy = 0; gy < canvas.height; gy += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(canvas.width, gy);
+    ctx.stroke();
+  }
+
+  // 발판 그리기
+  for (const plat of platforms) {
+    const py = plat.y + (plat.animY || 0);
+    drawRoundedRect(plat.x, py, plat.w, plat.h, 6, plat.color);
+    // 상단 하이라이트
+    drawRoundedRect(plat.x + 2, py, plat.w - 4, 4, 3, "rgba(255,255,255,0.18)");
+  }
+
+  // 목표 포탈/깃발 그리기
+  ctx.save();
+  const gx = goal.x + goal.w / 2;
+  const gy = goal.y + goal.h / 2;
+  ctx.translate(gx, gy);
+  ctx.scale(goal.pulseScale, goal.pulseScale);
+  ctx.fillStyle = `rgba(56, 189, 248, ${goal.glowAlpha * 0.35})`;
+  ctx.beginPath();
+  ctx.arc(0, 0, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawRoundedRect(-goal.w / 2, -goal.h / 2, goal.w, goal.h, 8, "#0ea5e9");
+  drawRoundedRect(-goal.w / 2 + 6, -goal.h / 2 + 6, goal.w - 12, goal.h - 12, 4, "#e0f2fe");
+  ctx.restore();
+
+  // 코인 그리기
+  for (const c of coins) {
+    if (c.alpha <= 0.02) continue;
+    ctx.save();
+    ctx.globalAlpha = c.alpha;
+    ctx.translate(c.x, c.baseY + c.offsetY);
+    ctx.scale(c.scaleX, c.scaleY);
+
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(0, 0, c.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, c.radius - 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 플레이어 그리기 (발바닥 중앙 기준 스쿼시 & 스트레치 트윈 적용)
+  ctx.save();
+  const pivotX = player.x + player.w / 2;
+  const pivotY = player.y + player.h;
+  ctx.translate(pivotX, pivotY + player.anim.bobY);
+
+  // 이동 방향에 따른 미세 기울기
+  const leanAngle = (player.vx / MOVE_SPEED) * 0.12;
+  ctx.rotate(leanAngle);
+  ctx.scale(player.anim.scaleX, player.anim.scaleY);
+
+  // 몸통
+  drawRoundedRect(-player.w / 2, -player.h, player.w, player.h, 9, "#38bdf8");
+  // 하이라이트 배 부분
+  drawRoundedRect(-player.w / 2 + 5, -player.h + 18, player.w - 10, player.h - 22, 5, "#bae6fd");
+
+  // 눈 (트윈 깜빡임 적용)
+  const eyeOffsetX = player.facing * 6;
+  ctx.fillStyle = "#0f172a";
+  ctx.save();
+  ctx.translate(eyeOffsetX - 5, -player.h + 13);
+  ctx.scale(1, player.anim.eyeBlink);
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(eyeOffsetX + 5, -player.h + 13);
+  ctx.scale(1, player.anim.eyeBlink);
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+
+  // 파티클 그리기
+  for (const p of particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.alpha);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 클리어 배너
+  if (stageClear) {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 36px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("STAGE CLEAR!", canvas.width / 2, canvas.height / 2 - 15);
+
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "18px sans-serif";
+    ctx.fillText(`획득 코인: ${score} / ${coins.length}  |  R 키를 눌러 다시 플레이`, canvas.width / 2, canvas.height / 2 + 25);
+  }
+
+  ctx.restore();
+}
+
+// ==========================================
+// 6. 메인 루프
+// ==========================================
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+initLevel();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
