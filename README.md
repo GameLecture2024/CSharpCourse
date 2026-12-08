@@ -22,6 +22,8 @@
 | 2026-12-01 | 콘솔 엔진 | [인풋기능 추가]() | TODO.ConsoleEngine Readme.md 통합 
 | 2026-12-02 | 장면 전환 | [포켓몬스터 분석](./docs/게임분석실습/포켓몬스터/template/game-analysis.md) | 
 | 2026-12-07 | 콘솔 애니메이션 게임 구현 | [ConsoleAnimation](./docs/game_mk_v1/template/game-analysis.md) | 
+| 2026-12-07 | 게임 카메라 기능 분석 | [ConsoleAnimation](./docs/게임분석실습/카메라/카메라.md) |
+
 ## 바로가기
 ![flowchart](assets/game_loop_flowchart.svg)
 | 문서 | 무엇이 있나요 |

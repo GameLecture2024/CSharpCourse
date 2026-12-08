@@ -16,8 +16,7 @@ public class CharRenderer : Component
 
     public override void Render(Screen screen)
     {
-        // (int)는 0 쪽으로 자르므로 -0.5가 0이 된다. 내림(Floor)이라야 칸이 일정하다
-        screen.Draw((int)MathF.Floor(Owner.X), (int)MathF.Floor(Owner.Y), Glyph, Color, Layer);
+        screen.DrawWorld((int)MathF.Floor(Owner.X), (int)MathF.Floor(Owner.Y), Glyph, Color, Layer);   // v0.11.0: 월드 좌표
     }
 }
 
@@ -56,7 +55,7 @@ public class SpriteRenderer : Component
 
     public override void Render(Screen screen)
     {
-        screen.DrawSprite((int)MathF.Floor(Owner.X), (int)MathF.Floor(Owner.Y), Sprite, Color, Layer);
+        screen.DrawSpriteWorld((int)MathF.Floor(Owner.X), (int)MathF.Floor(Owner.Y), Sprite, Color, Layer);
     }
 }
 
@@ -96,7 +95,7 @@ public class Animator : Component
     public override void Render(Screen screen)
     {
         Sprite frame = Animation.FrameAt(Time);
-        screen.DrawSprite((int)MathF.Floor(Owner.X), (int)MathF.Floor(Owner.Y), frame, Color, Layer);
+        screen.DrawSpriteWorld((int)MathF.Floor(Owner.X), (int)MathF.Floor(Owner.Y), frame, Color, Layer);
     }
 
     public override void Reset()

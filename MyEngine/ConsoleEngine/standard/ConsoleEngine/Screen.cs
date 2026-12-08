@@ -80,6 +80,33 @@ public class Screen
         }
     }
 
+    /// <summary>카메라 위치(월드 좌표, 내림). DrawWorld가 이만큼 빼서 그린다. (v0.11.0)</summary>
+    public int ViewX { get; private set; }
+    public int ViewY { get; private set; }
+
+    public void SetView(Camera camera)
+    {
+        ViewX = (int)MathF.Floor(camera.X);
+        ViewY = (int)MathF.Floor(camera.Y);
+    }
+
+    public void ResetView()
+    {
+        ViewX = 0;
+        ViewY = 0;
+    }
+
+    /// <summary>월드 좌표로 그린다: 화면 좌표 = 월드 좌표 − 카메라. (v0.11.0)</summary>
+    public void DrawWorld(int x, int y, char c, ConsoleColor color = DefaultColor, int layer = 0)
+    {
+        Draw(x - ViewX, y - ViewY, c, color, layer);
+    }
+
+    public void DrawSpriteWorld(int x, int y, Sprite sprite, ConsoleColor color = DefaultColor, int layer = 0)
+    {
+        DrawSprite(x - ViewX, y - ViewY, sprite, color, layer);
+    }
+
     /// <summary>Present가 글자색을 바꾸는 횟수. 공백은 어느 색으로 써도 같아서 세지 않는다. (v0.9.0)</summary>
     public int CountColorChanges()
     {

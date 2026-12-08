@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Platform Snack - Floor Threshold Camera Game</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #141722;
+    color: #fff;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  #game-container {
+    position: relative;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid #2b3248;
+  }
+  canvas {
+    display: block;
+    background: #1e2436;
+  }
+  #ui-bar {
+    width: 800px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    background: #1b2030;
+    border-bottom: 1px solid #2b3248;
+    font-size: 14px;
+  }
+  .badge {
+    background: #2b3248;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: bold;
+    color: #ffd166;
+  }
+  .controls-hint {
+    margin-top: 12px;
+    font-size: 13px;
+    color: #9aa5c4;
+    text-align: center;
+    line-height: 1.6;
+  }
+  kbd {
+    background: #2b3248;
+    border: 1px solid #414b6b;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 12px;
+    color: #fff;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <div id="ui-bar">
+    <div>🍪 <strong>플랫폼 스낵 (Floor 기준선 카메라)</strong></div>
+    <div>스낵: <span id="score" class="badge">0 / 12</span></div>
+    <div>카메라 상태: <span id="cam-state" class="badge">기준선 고정</span></div>
+  </div>
+  <canvas id="gameCanvas" width="800" height="480"></canvas>
+</div>
+
+<div class="controls-hint">
+  이동: <kbd>←</kbd> <kbd>→</kbd> 또는 <kbd>A</kbd> <kbd>D</kbd> &nbsp;|&nbsp;
+  점프: <kbd>Space</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> &nbsp;|&nbsp;
+  기준선 가이드 표시: <kbd>G</kbd> &nbsp;|&nbsp;
+  다시 시작: <kbd>R</kbd>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const camStateEl = document.getElementById('cam-state');
+
+const VIEW_W = 800;
+const VIEW_H = 480;
+const WORLD_W = 2400;
+const WORLD_H = 1200;
+
+// Floor 기준선 및 임계 높이(최대/최저) 카메라 시스템
+const camera = {
+  x: 0,
+  y: 520,
+  targetX: 0,
+  targetY: 520,
+  floorY: 880,         // 현재 기준이 되는 바닥(Floor) Y 좌표
+  maxOffsetUp: 240,    // Floor 기준선에서 위로 허용되는 최대 높이 (이 이상 점프하면 상승 추적)
+  maxOffsetDown: 70,   // Floor 기준선에서 아래로 허용되는 최저 높이 (이 이하로 추락하면 하강 추적)
+  followingY: false,   // 임계 범위를 벗어나 수직 추적 중인지 여부
+  stateLabel: '기준선 고정',
+  showGuides: true
+};
+
+// 플레이어
+const player = {
+  x: 80,
+  y: 800,
+  w: 28,
+  h: 36,
+  vx: 0,
+  vy: 0,
+  speed: 4.5,
+  jumpForce: -12.0,
+  grounded: false,
+  color: '#4cc9f0'
+};
+
+const gravity = 0.55;
+const keys = {};
+
+// 수직 고저차가 뚜렷한 플랫폼 구성 (Floor 기준선 이동 테스트용)
+const platforms = [
+  // 기본 Floor (Y = 880)
+  { x: 0, y: 880, w: 900, h: 40, color: '#3a4466' },
+  { x: 1100, y: 880, w: 500, h: 40, color: '#3a4466' },
+
+  // 상층부 (점프 최대 높이 돌파 구간)
+  { x: 240, y: 760, w: 140, h: 18, color: '#4c5985' },
+  { x: 450, y: 650, w: 150, h: 18, color: '#4c5985' },
+  { x: 670, y: 540, w: 180, h: 20, color: '#5c6bc0' }, // 새 Floor 기준선 후보
+  { x: 930, y: 440, w: 160, h: 18, color: '#4c5985' },
+  { x: 1170, y: 340, w: 220, h: 20, color: '#5c6bc0' }, // 최고층 Floor 기준선 후보
+
+  // 상층부 우측 -> 깊은 지하 추락 구간
+  { x: 1480, y: 420, w: 160, h: 18, color: '#4c5985' },
+  { x: 1720, y: 580, w: 150, h: 18, color: '#4c5985' },
+
+  // 심층 지하 Floor (최저 높이 돌파 후 추락 착지 구간, Y = 1120)
+  { x: 1550, y: 1120, w: 850, h: 40, color: '#3a4466' },
+  { x: 1750, y: 1000, w: 140, h: 18, color: '#4c5985' },
+  { x: 1980, y: 890, w: 140, h: 18, color: '#4c5985' },
+  { x: 2180, y: 780, w: 180, h: 22, color: '#f72585' },
+
+  // 좌우 외벽
+  { x: 0, y: 0, w: 20, h: WORLD_H, color: '#2b3248' },
+  { x: WORLD_W - 20, y: 0, w: 20, h: WORLD_H, color: '#2b3248' }
+];
+
+const initialSnacks = [
+  { x: 310, y: 725 }, { x: 525, y: 615 },
+  { x: 760, y: 505 }, { x: 1010, y: 405 },
+  { x: 1280, y: 305 }, { x: 1560, y: 385 },
+  { x: 1795, y: 545 }, { x: 1650, y: 1085 },
+  { x: 1820, y: 965 }, { x: 2050, y: 855 },
+  { x: 2270, y: 745 }, { x: 1350, y: 845 }
+];
+
+let snacks = [];
+let cleared = false;
+
+function resetGame() {
+  player.x = 80;
+  player.y = 800;
+  player.vx = 0;
+  player.vy = 0;
+  player.grounded = true;
+
+  camera.floorY = 880;
+  camera.followingY = false;
+  camera.x = 0;
+  camera.y = Math.max(0, Math.min(WORLD_H - VIEW_H, camera.floorY - VIEW_H + 110));
+  camera.targetX = camera.x;
+  camera.targetY = camera.y;
+
+  snacks = initialSnacks.map(s => ({ ...s, collected: false }));
+  cleared = false;
+  updateScore();
+}
+
+function updateScore() {
+  const count = snacks.filter(s => s.collected).length;
+  scoreEl.textContent = `${count} / ${snacks.length}`;
+  if (count === snacks.length) {
+    cleared = true;
+  }
+}
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyG') {
+    camera.showGuides = !camera.showGuides;
+  }
+  if (e.code === 'KeyR') {
+    resetGame();
+  }
+});
+
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+});
+
+function update() {
+  // 좌우 이동
+  if (keys['ArrowLeft'] || keys['KeyA']) {
+    player.vx = -player.speed;
+  } else if (keys['ArrowRight'] || keys['KeyD']) {
+    player.vx = player.speed;
+  } else {
+    player.vx = 0;
+  }
+
+  // 점프
+  if ((keys['Space'] || keys['ArrowUp'] || keys['KeyW']) && player.grounded) {
+    player.vy = player.jumpForce;
+    player.grounded = false;
+  }
+
+  player.vy += gravity;
+
+  // X축 이동 및 충돌
+  player.x += player.vx;
+  if (player.x < 20) player.x = 20;
+  if (player.x + player.w > WORLD_W - 20) player.x = WORLD_W - 20 - player.w;
+
+  for (const p of platforms) {
+    if (rectIntersect(player, p)) {
+      if (player.vx > 0) player.x = p.x - player.w;
+      else if (player.vx < 0) player.x = p.x + p.w;
+    }
+  }
+
+  // Y축 이동 및 충돌
+  player.y += player.vy;
+  player.grounded = false;
+
+  for (const p of platforms) {
+    if (rectIntersect(player, p)) {
+      if (player.vy > 0) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.grounded = true;
+
+        // 새로운 바닥(플랫폼)에 착지하면 해당 플랫폼의 상단 Y를 새 Floor 기준선으로 갱신
+        camera.floorY = p.y;
+        camera.followingY = false;
+      } else if (player.vy < 0) {
+        player.y = p.y + p.h;
+        player.vy = 0;
+      }
+    }
+  }
+
+  // 월드 최하단 낙사 처리
+  if (player.y > WORLD_H + 60) {
+    resetGame();
+  }
+
+  // 스낵 수집 판정
+  for (const s of snacks) {
+    if (!s.collected) {
+      const box = { x: s.x - 10, y: s.y - 10, w: 20, h: 20 };
+      if (rectIntersect(player, box)) {
+        s.collected = true;
+        updateScore();
+      }
+    }
+  }
+
+  // === Floor 기준선 기반 최대/최저 높이 초과 시 점프·추락 추적 카메라 로직 ===
+  const playerFootY = player.y + player.h;
+  const maxHeightY = camera.floorY - camera.maxOffsetUp;   // 최대 높이 한계선 (위쪽)
+  const minHeightY = camera.floorY + camera.maxOffsetDown; // 최저 높이 한계선 (아래쪽)
+
+  // X축 카메라는 플레이어 중심 추적
+  const centerX = player.x + player.w / 2;
+  camera.targetX = Math.max(0, Math.min(WORLD_W - VIEW_W, centerX - VIEW_W / 2));
+
+  // Y축 카메라 판정
+  if (playerFootY < maxHeightY) {
+    // 1. 점프 등으로 최대 높이를 벗어남 -> 위쪽으로 플레이어를 따라감
+    camera.followingY = true;
+    camera.stateLabel = '최대높이 초과 (점프 추적)';
+    camera.targetY = playerFootY - (VIEW_H * 0.42);
+  } else if (playerFootY > minHeightY) {
+    // 2. 플랫폼 밖으로 떨어져 최저 높이를 벗어남 -> 아래쪽으로 추락을 따라감
+    camera.followingY = true;
+    camera.stateLabel = '최저높이 초과 (추락 추적)';
+    camera.targetY = playerFootY - (VIEW_H * 0.68);
+  } else if (!camera.followingY) {
+    // 3. Floor 기준선 허용 범위 내부 -> 현재 Floor 기준선 시야 유지
+    camera.stateLabel = `Floor 기준선 고정 (Y:${camera.floorY})`;
+    camera.targetY = camera.floorY - VIEW_H + 110;
+  }
+
+  // 월드 경계 클램핑 및 부드러운 보간
+  camera.targetY = Math.max(0, Math.min(WORLD_H - VIEW_H, camera.targetY));
+  camera.x += (camera.targetX - camera.x) * 0.14;
+  const yLerp = camera.followingY ? 0.16 : 0.10;
+  camera.y += (camera.targetY - camera.y) * yLerp;
+
+  camStateEl.textContent = camera.stateLabel;
+}
+
+function rectIntersect(a, b) {
+  return a.x < b.x + b.w &&
+         a.x + a.w > b.x &&
+         a.y < b.y + b.h &&
+         a.y + a.h > b.y;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
+
+  // 배경 그리드
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= WORLD_W; x += 100) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); ctx.stroke();
+  }
+  for (let y = 0; y <= WORLD_H; y += 100) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); ctx.stroke();
+  }
+
+  // Floor 기준선 및 최대/최저 높이 임계선 시각화 (G 키로 토글)
+  if (camera.showGuides) {
+    const maxY = camera.floorY - camera.maxOffsetUp;
+    const minY = camera.floorY + camera.maxOffsetDown;
+
+    // 허용 영역 음영
+    ctx.fillStyle = 'rgba(76, 201, 240, 0.04)';
+    ctx.fillRect(0, maxY, WORLD_W, minY - maxY);
+
+    // 최대 높이 선 (점프 추적 트리거)
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = 'rgba(76, 201, 240, 0.55)';
+    ctx.beginPath(); ctx.moveTo(0, maxY); ctx.lineTo(WORLD_W, maxY); ctx.stroke();
+
+    // 현재 Floor 기준선
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, camera.floorY); ctx.lineTo(WORLD_W, camera.floorY); ctx.stroke();
+
+    // 최저 높이 선 (추락 추적 트리거)
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = 'rgba(247, 37, 133, 0.65)';
+    ctx.beginPath(); ctx.moveTo(0, minY); ctx.lineTo(WORLD_W, minY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 기준선 라벨
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = 'rgba(76, 201, 240, 0.85)';
+    ctx.fillText('▲ 최대 높이 한계 (초과 시 점프 추적)', camera.x + 28, maxY - 6);
+    ctx.fillStyle = 'rgba(255, 209, 102, 0.9)';
+    ctx.fillText('● 현재 Floor 기준선', camera.x + 28, camera.floorY - 6);
+    ctx.fillStyle = 'rgba(247, 37, 133, 0.9)';
+    ctx.fillText('▼ 최저 높이 한계 (초과 시 추락 추적)', camera.x + 28, minY + 14);
+  }
+
+  // 플랫폼 그리기
+  for (const p of platforms) {
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(p.x, p.y, p.w, 4);
+  }
+
+  // 스낵 그리기
+  const pulse = Math.sin(Date.now() / 180) * 2.5;
+  for (const s of snacks) {
+    if (!s.collected) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y + pulse, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd166';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#f77f00';
+      ctx.stroke();
+    }
+  }
+
+  // 플레이어 그리기
+  ctx.fillStyle = player.color;
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+  ctx.fillStyle = '#141722';
+  const eyeOffset = player.vx < 0 ? 5 : 16;
+  ctx.fillRect(player.x + eyeOffset, player.y + 9, 6, 6);
+
+  ctx.restore();
+
+  // 클리어 오버레이
+  if (cleared) {
+    ctx.fillStyle = 'rgba(20, 23, 34, 0.78)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🎉 모든 스낵 수집 완료!', canvas.width / 2, canvas.height / 2 - 15);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('R 키를 눌러 다시 플레이할 수 있습니다.', canvas.width / 2, canvas.height / 2 + 25);
+    ctx.textAlign = 'left';
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+resetGame();
+loop();
+</script>
+</body>
+</html>

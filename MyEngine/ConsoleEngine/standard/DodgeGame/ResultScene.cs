@@ -5,16 +5,18 @@ class ResultScene : Scene
 {
     private readonly bool _cleared;
     private readonly float _time;
+    private readonly Scene _retry;
 
-    public ResultScene(bool cleared, float time)
+    public ResultScene(bool cleared, float time, Scene retry)
     {
         _cleared = cleared;
         _time = time;
+        _retry = retry;
     }
 
     public override void Input(ConsoleKey key)
     {
-        if (key == ConsoleKey.R) ChangeTo(new PlayScene());
+        if (key == ConsoleKey.R) ChangeTo(_retry);
         if (key == ConsoleKey.Enter || key == ConsoleKey.Escape) ChangeTo(new TitleScene());
     }
 

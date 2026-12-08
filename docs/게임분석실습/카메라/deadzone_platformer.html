@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D 플랫포머 - 데드존 카메라 & 월드/플레이어 분리</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .header {
+      width: 900px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding: 8px 14px;
+      background: #1e293b;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      font-size: 14px;
+    }
+    .badge {
+      background: #f59e0b;
+      color: #0f172a;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    canvas {
+      background: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      display: block;
+    }
+    .controls {
+      width: 900px;
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+    kbd {
+      background: #334155;
+      color: #e2e8f0;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid #475569;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <span class="badge">DEADZONE CAMERA</span>
+      <span style="margin-left: 8px; font-weight: 600;">월드 공간(World Space) vs 데드존(Deadzone) 제한</span>
+    </div>
+    <div id="debugInfo" style="font-family: monospace; color: #38bdf8;">
+      Player World: (0, 0) | Camera: (0, 0)
+    </div>
+  </div>
+
+  <canvas id="gameCanvas" width="900" height="500"></canvas>
+
+  <div class="controls">
+    <div>이동: <kbd>A</kbd> <kbd>D</kbd> 또는 <kbd>←</kbd> <kbd>→</kbd> | 점프: <kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> | 데드존 표시: <kbd>G</kbd> | 리셋: <kbd>R</kbd></div>
+    <div>점선 박스(데드존) 안에서는 카메라가 고정됩니다!</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const debugInfo = document.getElementById('debugInfo');
+
+    let showDeadzoneGuide = true;
+
+    // ==========================================
+    // 1. 월드 공간 (World Space) 정의
+    // ==========================================
+    const world = {
+      width: 3200,
+      height: 1200,
+      gravity: 0.65,
+      platforms: [
+        // 바닥 구간
+        { x: 0, y: 1050, w: 900, h: 150, color: '#334155' },
+        { x: 1020, y: 1050, w: 700, h: 150, color: '#334155' },
+        { x: 1850, y: 1000, w: 600, h: 200, color: '#334155' },
+        { x: 2550, y: 950, w: 650, h: 250, color: '#334155' },
+
+        // 공중 발판 구간
+        { x: 250, y: 900, w: 180, h: 24, color: '#475569' },
+        { x: 520, y: 780, w: 180, h: 24, color: '#475569' },
+        { x: 800, y: 680, w: 200, h: 24, color: '#475569' },
+        { x: 1120, y: 820, w: 180, h: 24, color: '#475569' },
+        { x: 1400, y: 700, w: 220, h: 24, color: '#475569' },
+        { x: 1700, y: 580, w: 180, h: 24, color: '#475569' },
+        { x: 2000, y: 750, w: 200, h: 24, color: '#475569' },
+        { x: 2300, y: 630, w: 180, h: 24, color: '#475569' },
+        { x: 2650, y: 780, w: 200, h: 24, color: '#475569' },
+        { x: 2900, y: 640, w: 220, h: 24, color: '#10b981' }
+      ],
+      coins: [
+        { x: 330, y: 850, r: 10, collected: false },
+        { x: 600, y: 730, r: 10, collected: false },
+        { x: 890, y: 630, r: 10, collected: false },
+        { x: 1200, y: 770, r: 10, collected: false },
+        { x: 1500, y: 650, r: 10, collected: false },
+        { x: 1780, y: 530, r: 10, collected: false },
+        { x: 2090, y: 700, r: 10, collected: false },
+        { x: 2380, y: 580, r: 10, collected: false },
+        { x: 2740, y: 730, r: 10, collected: false },
+        { x: 3000, y: 590, r: 12, collected: false }
+      ]
+    };
+
+    // ==========================================
+    // 2. 플레이어 (Player Entity in World Space)
+    // ==========================================
+    const player = {
+      x: 120,
+      y: 900,
+      w: 36,
+      h: 48,
+      vx: 0,
+      vy: 0,
+      speed: 5.5,
+      jumpPower: -14.5,
+      grounded: false,
+      color: '#38bdf8',
+      score: 0,
+      reset() {
+        this.x = 120;
+        this.y = 900;
+        this.vx = 0;
+        this.vy = 0;
+        this.grounded = false;
+      }
+    };
+
+    // ==========================================
+    // 3. 데드존 카메라 (Deadzone Camera)
+    // ==========================================
+    const camera = {
+      x: 0,
+      y: 0,
+      width: canvas.width,
+      height: canvas.height,
+
+      // 화면 중앙 기준 데드존 영역 크기 (플레이어가 이 박스 안에 있으면 카메라 미이동)
+      deadzone: {
+        width: 240,
+        height: 160
+      },
+
+      init(target) {
+        this.x = target.x + target.w / 2 - this.width / 2;
+        this.y = target.y + target.h / 2 - this.height / 2;
+        this.clamp();
+      },
+
+      follow(target) {
+        // 데드존의 화면(Screen) 내 경계 좌표
+        const dzLeft = (this.width - this.deadzone.width) / 2;
+        const dzRight = dzLeft + this.deadzone.width;
+        const dzTop = (this.height - this.deadzone.height) / 2;
+        const dzBottom = dzTop + this.deadzone.height;
+
+        // 현재 카메라 기준 플레이어의 화면(Screen) 상 위치
+        const screenLeft = target.x - this.x;
+        const screenRight = screenLeft + target.w;
+        const screenTop = target.y - this.y;
+        const screenBottom = screenTop + target.h;
+
+        // 플레이어가 데드존 경계를 벗어난 만큼만 카메라를 밀어냄 (Hard-Lock Deadzone)
+        if (screenLeft < dzLeft) {
+          this.x = target.x - dzLeft;
+        } else if (screenRight > dzRight) {
+          this.x = target.x + target.w - dzRight;
+        }
+
+        if (screenTop < dzTop) {
+          this.y = target.y - dzTop;
+        } else if (screenBottom > dzBottom) {
+          this.y = target.y + target.h - dzBottom;
+        }
+
+        this.clamp();
+      },
+
+      clamp() {
+        this.x = Math.max(0, Math.min(this.x, world.width - this.width));
+        this.y = Math.max(0, Math.min(this.y, world.height - this.height));
+      },
+
+      worldToScreenX(worldX) {
+        return worldX - this.x;
+      },
+      worldToScreenY(worldY) {
+        return worldY - this.y;
+      }
+    };
+
+    // 초기 카메라 위치를 플레이어 주변으로 정렬
+    camera.init(player);
+
+    // ==========================================
+    // 4. 입력 처리 (Input System)
+    // ==========================================
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyR') {
+        player.reset();
+        camera.init(player);
+        world.coins.forEach(c => c.collected = false);
+        player.score = 0;
+      }
+      if (e.code === 'KeyG') {
+        showDeadzoneGuide = !showDeadzoneGuide;
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    // ==========================================
+    // 5. 물리 및 충돌 업데이트 (World Simulation)
+    // ==========================================
+    function checkAABB(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    function update() {
+      if (keys['ArrowLeft'] || keys['KeyA']) {
+        player.vx = -player.speed;
+      } else if (keys['ArrowRight'] || keys['KeyD']) {
+        player.vx = player.speed;
+      } else {
+        player.vx = 0;
+      }
+
+      if ((keys['Space'] || keys['ArrowUp'] || keys['KeyW']) && player.grounded) {
+        player.vy = player.jumpPower;
+        player.grounded = false;
+      }
+
+      // X축 이동 및 플랫폼 충돌
+      player.x += player.vx;
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.w > world.width) player.x = world.width - player.w;
+
+      for (const plat of world.platforms) {
+        if (checkAABB(player, plat)) {
+          if (player.vx > 0) player.x = plat.x - player.w;
+          else if (player.vx < 0) player.x = plat.x + plat.w;
+        }
+      }
+
+      // Y축 중력, 이동 및 플랫폼 충돌
+      player.vy += world.gravity;
+      player.y += player.vy;
+      player.grounded = false;
+
+      for (const plat of world.platforms) {
+        if (checkAABB(player, plat)) {
+          if (player.vy > 0) {
+            player.y = plat.y - player.h;
+            player.vy = 0;
+            player.grounded = true;
+          } else if (player.vy < 0) {
+            player.y = plat.y + plat.h;
+            player.vy = 0;
+          }
+        }
+      }
+
+      // 낙사 처리
+      if (player.y > world.height) {
+        player.reset();
+        camera.init(player);
+      }
+
+      // 코인 획득 판정
+      const pCenterX = player.x + player.w / 2;
+      const pCenterY = player.y + player.h / 2;
+      for (const coin of world.coins) {
+        if (!coin.collected) {
+          const dist = Math.hypot(pCenterX - coin.x, pCenterY - coin.y);
+          if (dist < coin.r + player.w / 2) {
+            coin.collected = true;
+            player.score += 10;
+          }
+        }
+      }
+
+      // 데드존 기반 카메라 업데이트
+      camera.follow(player);
+
+      debugInfo.textContent = `Player World: (${Math.round(player.x)}, ${Math.round(player.y)}) | Camera: (${Math.round(camera.x)}, ${Math.round(camera.y)})`;
+    }
+
+    // ==========================================
+    // 6. 렌더링 (World -> Camera Screen Space)
+    // ==========================================
+    function drawGrid() {
+      const gridSize = 100;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+      ctx.lineWidth = 1;
+
+      const startX = Math.floor(camera.x / gridSize) * gridSize;
+      const endX = camera.x + camera.width;
+      const startY = Math.floor(camera.y / gridSize) * gridSize;
+      const endY = camera.y + camera.height;
+
+      for (let x = startX; x <= endX; x += gridSize) {
+        const sx = camera.worldToScreenX(x);
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, canvas.height);
+        ctx.stroke();
+      }
+
+      for (let y = startY; y <= endY; y += gridSize) {
+        const sy = camera.worldToScreenY(y);
+        ctx.beginPath();
+        ctx.moveTo(0, sy);
+        ctx.lineTo(canvas.width, sy);
+        ctx.stroke();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 월드 공간 기준 그리드
+      drawGrid();
+
+      // 플랫폼 렌더링
+      for (const plat of world.platforms) {
+        const sx = camera.worldToScreenX(plat.x);
+        const sy = camera.worldToScreenY(plat.y);
+
+        if (sx + plat.w < 0 || sx > canvas.width || sy + plat.h < 0 || sy > canvas.height) {
+          continue;
+        }
+
+        ctx.fillStyle = plat.color;
+        ctx.fillRect(sx, sy, plat.w, plat.h);
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(sx, sy, plat.w, plat.h);
+      }
+
+      // 코인 렌더링
+      for (const coin of world.coins) {
+        if (coin.collected) continue;
+        const sx = camera.worldToScreenX(coin.x);
+        const sy = camera.worldToScreenY(coin.y);
+
+        ctx.beginPath();
+        ctx.arc(sx, sy, coin.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#facc15';
+        ctx.fill();
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // 플레이어 렌더링
+      const playerScreenX = camera.worldToScreenX(player.x);
+      const playerScreenY = camera.worldToScreenY(player.y);
+
+      ctx.fillStyle = player.color;
+      ctx.fillRect(playerScreenX, playerScreenY, player.w, player.h);
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(playerScreenX, playerScreenY, player.w, player.h);
+
+      // 시선 방향 눈
+      ctx.fillStyle = '#0f172a';
+      const eyeOffsetX = player.vx < 0 ? 6 : 20;
+      ctx.fillRect(playerScreenX + eyeOffsetX, playerScreenY + 10, 8, 8);
+
+      // 데드존 가이드 박스 시각화 (Screen Space 고정)
+      if (showDeadzoneGuide) {
+        const dzLeft = (camera.width - camera.deadzone.width) / 2;
+        const dzTop = (camera.height - camera.deadzone.height) / 2;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(dzLeft, dzTop, camera.deadzone.width, camera.deadzone.height);
+
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.06)';
+        ctx.fillRect(dzLeft, dzTop, camera.deadzone.width, camera.deadzone.height);
+
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.85)';
+        ctx.font = '11px monospace';
+        ctx.fillText('DEADZONE (G키로 숨김)', dzLeft + 6, dzTop - 6);
+        ctx.restore();
+      }
+
+      // 스크린 고정 UI (HUD)
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+      ctx.fillRect(14, 14, 150, 36);
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 16px system-ui, sans-serif';
+      ctx.fillText(`SCORE: ${player.score} / 100`, 26, 38);
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>

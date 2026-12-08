@@ -54,11 +54,13 @@ public class SceneManager
         Scene[] scenes = _stack.ToArray();             // [0]이 맨 위
         for (int i = scenes.Length - 1; i >= 0; i--)   // 맨 아래부터 그려야 위 장면이 덮는다
         {
-            scenes[i].World.Render(screen);    // 오브젝트 먼저 (v0.6.0)
-            scenes[i].Render(screen);          // 그 위에 글자
+            Scene scene = scenes[i];
+            if (scene.Camera != null) screen.SetView(scene.Camera);   // v0.11.0
+            scene.World.Render(screen);        // 오브젝트 먼저 — 월드 좌표 (v0.6.0)
+            screen.ResetView();
+            scene.Render(screen);              // 그 위에 글자 — 화면 좌표
         }
     }
-
     private void ApplyRequest(Scene scene)
     {
         SceneRequest request = scene.Request;
