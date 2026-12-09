@@ -1,0 +1,182 @@
+{
+  "schemaVersion": "1.0.0",
+  "gameTitle": "Console Platformer 300",
+  "runtimeEnvironment": {
+    "framework": ".NET 9.0",
+    "applicationType": "Console",
+    "coordinateUnit": "CharacterCell",
+    "tickRateHz": 20,
+    "tickIntervalMs": 50
+  },
+  "balanceParameters": {
+    "totalStages": 5,
+    "targetTotalClearTimeSeconds": 300.0,
+    "pacingCurve": "LateHeavyProgressive",
+    "clearTimeBasis": "IdealNoDeathRun",
+    "tempoProfile": {
+      "style": "RunAndJumpSpeedFocused",
+      "pureMovementRatio": 0.8,
+      "obstacleDelayRatio": 0.2
+    },
+    "playerPhysics": {
+      "horizontalSpeedCellsPerSecond": 10.0,
+      "horizontalStepPerTick": 0.5,
+      "jumpApexHeightCells": 4,
+      "jumpDurationSeconds": 0.6,
+      "averageJumpDetourDelaySeconds": 0.5
+    }
+  },
+  "timerVerificationSystem": {
+    "mode": "StageCutoffWithCumulativeStopwatch",
+    "timerClass": "System.Diagnostics.Stopwatch",
+    "stageCompletionCondition": "PlayerCell == ExitCell",
+    "totalTimeVerificationFormula": "Sum(Stage[1..5].PureMovementSeconds + Stage[1..5].ObstacleDelaySeconds) == 300.0s"
+  },
+  "stages": [
+    {
+      "stageId": 1,
+      "stageName": "Stage 1: Awakening Grid",
+      "difficultyTier": "Tutorial",
+      "targetClearTimeSeconds": 30.0,
+      "timeBreakdown": {
+        "pureMovementSeconds": 24.0,
+        "obstacleAndJumpDelaySeconds": 6.0
+      },
+      "gridMetrics": {
+        "mapWidthCells": 240,
+        "mapHeightCells": 24,
+        "spawnCoordinate": {
+          "x": 2,
+          "y": 20
+        },
+        "exitCoordinate": {
+          "x": 239,
+          "y": 20
+        },
+        "totalObstacleCount": 12,
+        "averageObstacleSpacingCells": 20.0
+      },
+      "scoringAndTimerRules": {
+        "parTimeSeconds": 30.0,
+        "bonusPointsPerRemainingSecond": 100,
+        "overtimePenaltyAllowed": false
+      }
+    },
+    {
+      "stageId": 2,
+      "stageName": "Stage 2: Momentum Ascent",
+      "difficultyTier": "Easy",
+      "targetClearTimeSeconds": 40.0,
+      "timeBreakdown": {
+        "pureMovementSeconds": 32.0,
+        "obstacleAndJumpDelaySeconds": 8.0
+      },
+      "gridMetrics": {
+        "mapWidthCells": 320,
+        "mapHeightCells": 24,
+        "spawnCoordinate": {
+          "x": 2,
+          "y": 20
+        },
+        "exitCoordinate": {
+          "x": 319,
+          "y": 20
+        },
+        "totalObstacleCount": 16,
+        "averageObstacleSpacingCells": 20.0
+      },
+      "scoringAndTimerRules": {
+        "parTimeSeconds": 40.0,
+        "bonusPointsPerRemainingSecond": 100,
+        "overtimePenaltyAllowed": false
+      }
+    },
+    {
+      "stageId": 3,
+      "stageName": "Stage 3: Kinetic Gaps",
+      "difficultyTier": "Normal",
+      "targetClearTimeSeconds": 55.0,
+      "timeBreakdown": {
+        "pureMovementSeconds": 44.0,
+        "obstacleAndJumpDelaySeconds": 11.0
+      },
+      "gridMetrics": {
+        "mapWidthCells": 440,
+        "mapHeightCells": 24,
+        "spawnCoordinate": {
+          "x": 2,
+          "y": 20
+        },
+        "exitCoordinate": {
+          "x": 439,
+          "y": 20
+        },
+        "totalObstacleCount": 22,
+        "averageObstacleSpacingCells": 20.0
+      },
+      "scoringAndTimerRules": {
+        "parTimeSeconds": 55.0,
+        "bonusPointsPerRemainingSecond": 100,
+        "overtimePenaltyAllowed": false
+      }
+    },
+    {
+      "stageId": 4,
+      "stageName": "Stage 4: Velocity Gauntlet",
+      "difficultyTier": "Hard",
+      "targetClearTimeSeconds": 75.0,
+      "timeBreakdown": {
+        "pureMovementSeconds": 60.0,
+        "obstacleAndJumpDelaySeconds": 15.0
+      },
+      "gridMetrics": {
+        "mapWidthCells": 600,
+        "mapHeightCells": 24,
+        "spawnCoordinate": {
+          "x": 2,
+          "y": 20
+        },
+        "exitCoordinate": {
+          "x": 599,
+          "y": 20
+        },
+        "totalObstacleCount": 30,
+        "averageObstacleSpacingCells": 20.0
+      },
+      "scoringAndTimerRules": {
+        "parTimeSeconds": 75.0,
+        "bonusPointsPerRemainingSecond": 100,
+        "overtimePenaltyAllowed": false
+      }
+    },
+    {
+      "stageId": 5,
+      "stageName": "Stage 5: Terminal Horizon",
+      "difficultyTier": "Expert",
+      "targetClearTimeSeconds": 100.0,
+      "timeBreakdown": {
+        "pureMovementSeconds": 80.0,
+        "obstacleAndJumpDelaySeconds": 20.0
+      },
+      "gridMetrics": {
+        "mapWidthCells": 800,
+        "mapHeightCells": 24,
+        "spawnCoordinate": {
+          "x": 2,
+          "y": 20
+        },
+        "exitCoordinate": {
+          "x": 799,
+          "y": 20
+        },
+        "totalObstacleCount": 40,
+        "averageObstacleSpacingCells": 20.0
+      },
+      "scoringAndTimerRules": {
+        "parTimeSeconds": 100.0,
+        "bonusPointsPerRemainingSecond": 100,
+        "overtimePenaltyAllowed": false
+      }
+    }
+  ]
+}

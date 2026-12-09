@@ -1,0 +1,301 @@
+{
+  "systemArchitecture": {
+    "physicsEngine": {
+      "name": "SATCollider",
+      "dimension": "3D_Polyhedron_Projected",
+      "transformFormula": "V_world = R * (S odot V_local) + P",
+      "axesCandidates": [
+        "entityA_faceNormals",
+        "entityB_faceNormals",
+        "edgeCrossProducts_normalized"
+      ],
+      "outputs": [
+        "isIntersecting",
+        "penetrationDepth",
+        "collisionNormal"
+      ]
+    },
+    "bossController": {
+      "name": "GeometricBossController",
+      "states": [
+        "Idle",
+        "Telegraph",
+        "Executing",
+        "Recovery",
+        "Groggy"
+      ],
+      "phases": [
+        {
+          "phase": 1,
+          "hpRangePercent": [
+            100,
+            61
+          ],
+          "description": "기본 패턴 위주 운용",
+          "forcedTriggerPattern": null
+        },
+        {
+          "phase": 2,
+          "hpRangePercent": [
+            60,
+            31
+          ],
+          "description": "특수 패턴 해금 및 콤보 연계 활성화",
+          "forcedTriggerPattern": "Pattern_TessellationDrop"
+        },
+        {
+          "phase": 3,
+          "hpRangePercent": [
+            30,
+            0
+          ],
+          "description": "후딜레이 단축 및 광폭화 가중치 적용",
+          "forcedTriggerPattern": "Pattern_MitosisSurround"
+        }
+      ]
+    },
+    "patternScheduler": {
+      "name": "PatternScheduler",
+      "priorityOrder": [
+        "forcedNextQueue",
+        "candidateFiltering",
+        "evaluateUtilityWeight_RouletteWheel"
+      ],
+      "utilityWeightFormula": "W_final = W_base * M_distance * M_phase * M_context",
+      "recoveryDurationFormula": "T_recovery = T_base_recovery * max(0.5, 0.5 + 0.5 * bossHPRatio)"
+    }
+  },
+  "bossPatterns": [
+    {
+      "id": "Pattern_RotationCharge",
+      "name": "회전 및 축 변형 돌진",
+      "patternNumber": 1,
+      "isSpecial": false,
+      "baseWeight": 30,
+      "validRangeMeters": [
+        5,
+        35
+      ],
+      "unlockPhase": 1,
+      "cooldownSeconds": null,
+      "dynamicWeightRule": {
+        "condition": "distanceToPlayer <= 10",
+        "multiplier": 1.5
+      },
+      "mechanics": {
+        "enter": "플레이어 월드 좌표 스냅샷 저장 및 수평 방향 벡터(D_charge) 고정",
+        "execute": "등가속도 이동 및 로컬 X/Y축 고속 회전(spinAngularVel), 매 프레임 SATCollider.UpdateTransform() 호출",
+        "exit": [
+          "맵 외곽 경계 충돌",
+          "플레이어 충돌",
+          "TerrainSATBlock 충돌",
+          "maxChargeDist 도달"
+        ]
+      }
+    },
+    {
+      "id": "Pattern_VertexBarrage",
+      "name": "기하학 파편 사출",
+      "patternNumber": 2,
+      "isSpecial": false,
+      "baseWeight": 35,
+      "validRangeMeters": [
+        10,
+        50
+      ],
+      "unlockPhase": 1,
+      "cooldownSeconds": null,
+      "dynamicWeightRule": {
+        "condition": "distanceToPlayer >= 20",
+        "multiplier": 1.6
+      },
+      "mechanics": {
+        "enter": "전방 반구(Hemisphere)에 위치한 꼭짓점 인덱스 추출",
+        "execute": "fireInterval 간격으로 소형 정사면체 투사체(SATProjectile) 스폰 및 발사, 벽/블록 충돌 시 반사(V_reflect = V_in - 2*(V_in dot N)*N)",
+        "exit": [
+          "burstCount 사출 완료"
+        ]
+      }
+    },
+    {
+      "id": "Pattern_LaserGridSweep",
+      "name": "공간 분할 레이저 스윕",
+      "patternNumber": 3,
+      "isSpecial": false,
+      "baseWeight": 25,
+      "validRangeMeters": [
+        0,
+        25
+      ],
+      "unlockPhase": 1,
+      "cooldownSeconds": null,
+      "dynamicWeightRule": {
+        "condition": "!isPlayerAirborne",
+        "multiplier": 1.4
+      },
+      "mechanics": {
+        "enter": "지정 고도(hoverHeight) 수직 부양 및 십자(+) 형태 직육면체 OBB(SATCollider[]) 2개 생성",
+        "execute": "전조 후 레이저 활성화(isBeamActive = true), sweepAngularSpeed 각속도로 월드 Y축 회전 스윕",
+        "exit": [
+          "sweepDuration 만료 시 레이저 제거 및 지면 복귀"
+        ]
+      }
+    },
+    {
+      "id": "Pattern_MitosisSurround",
+      "name": "도형 분열 및 포위",
+      "patternNumber": 4,
+      "isSpecial": true,
+      "baseWeight": 15,
+      "validRangeMeters": [
+        0,
+        50
+      ],
+      "unlockPhase": 2,
+      "cooldownSeconds": 25,
+      "dynamicWeightRule": {
+        "condition": "currentPhase >= 2",
+        "multiplier": 1.0
+      },
+      "mechanics": {
+        "enter": "본체 비활성화, 반지름 R 원형 궤도상 SubPolyhedronEntity 3~4개 스폰(1개 isRealCore = true)",
+        "execute": "1단계 공전 조준 -> 2단계 순차 직선 돌진. 코어 분신 파괴 시 나머지 소멸 및 본체 강제 재소환 후 Groggy 전이",
+        "exit": [
+          "모든 분신 돌진 후 재합체(Recombine)",
+          "코어 분신 파괴(OnCoreCloneDestroyed)"
+        ]
+      }
+    },
+    {
+      "id": "Pattern_TessellationDrop",
+      "name": "중력 역전 및 도형 낙하",
+      "patternNumber": 5,
+      "isSpecial": true,
+      "baseWeight": 20,
+      "validRangeMeters": [
+        8,
+        45
+      ],
+      "unlockPhase": 1,
+      "cooldownSeconds": null,
+      "dynamicWeightRule": {
+        "condition": "activeBlockCount == 0",
+        "multiplier": 1.8
+      },
+      "mechanics": {
+        "enter": "수직 변형(Scale Y 증가) 및 공중 도약",
+        "execute": "dropWaveCount 횟수만큼 플레이어 위치 및 예측 지점 상공 spawnHeight에 TerrainSATBlock 스폰 후 낙하, 착지 시 동적 엄폐물(blockLifeTime) 전환",
+        "exit": [
+          "모든 블록 투하 후 착지"
+        ],
+        "comboChain": {
+          "targetPattern": "Pattern_RotationCharge",
+          "probability": 0.4
+        }
+      }
+    }
+  ],
+  "GAME_DATA": {
+    "enemyTypes": {
+      "rusher": {
+        "class": "MeleeEnemy",
+        "hp": 50,
+        "speed": 180,
+        "radius": 14,
+        "color": "#ff4d4d",
+        "aiType": "melee"
+      },
+      "tank": {
+        "class": "MeleeEnemy",
+        "hp": 250,
+        "speed": 70,
+        "radius": 24,
+        "color": "#8c8c8c",
+        "aiType": "melee"
+      },
+      "shooter": {
+        "class": "RangedEnemy",
+        "hp": 80,
+        "speed": 100,
+        "radius": 16,
+        "color": "#4da6ff",
+        "aiType": "ranged",
+        "attackRange": 300
+      },
+      "splitter": {
+        "class": "SplitterEnemy",
+        "hp": 120,
+        "speed": 110,
+        "radius": 20,
+        "color": "#b366ff",
+        "aiType": "splitter",
+        "spawnCount": 2
+      }
+    },
+    "stages": [
+      {
+        "stage": 1,
+        "spawnPool": [
+          {
+            "type": "rusher",
+            "weight": 70
+          },
+          {
+            "type": "shooter",
+            "weight": 30
+          }
+        ]
+      }
+    ]
+  },
+  "environmentObjects": {
+    "baseClass": "PolygonObstacle",
+    "destructibleClass": "DestructibleObstacle",
+    "destructibleAttributes": [
+      "hp",
+      "isDestructible",
+      "takeDamage",
+      "onDestroyEffect"
+    ],
+    "chainReaction": {
+      "entity": "ExplosiveBarrel",
+      "manager": "ExplosionManager",
+      "collisionMethod": "SAT.circleVsCircle",
+      "recursiveTrigger": true
+    }
+  },
+  "weaponSystem": {
+    "weaponClass": "Weapon",
+    "weaponProperties": [
+      "fireRate",
+      "recoil",
+      "ammo",
+      "maxAmmo",
+      "reloadTime"
+    ],
+    "projectileClass": "Projectile",
+    "projectileStrategies": [
+      "pierceCount",
+      "aoeRadius",
+      "homing"
+    ]
+  },
+  "SHOP_ITEMS": [
+    {
+      "id": "plasma_rifle",
+      "name": "PLASMA RIFLE",
+      "cost": 250,
+      "unlockStage": 2,
+      "maxPurchases": 1,
+      "type": "weapon"
+    },
+    {
+      "id": "max_hp_up",
+      "name": "MAX HP +20",
+      "cost": 100,
+      "unlockStage": 1,
+      "maxPurchases": 5,
+      "type": "upgrade"
+    }
+  ]
+}

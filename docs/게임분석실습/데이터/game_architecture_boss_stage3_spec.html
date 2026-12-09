@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>게임 시스템 확장 및 3스테이지 주기 SAT 보스 아키텍처 통합 설계서</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #0b1220;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --danger: #f87171;
+    --success: #34d399;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+  .container {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+  header {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--accent);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 32px;
+  }
+  header h1 {
+    margin: 0 0 10px;
+    font-size: 1.85rem;
+    color: #fff;
+  }
+  header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.98rem;
+  }
+  .badge {
+    display: inline-block;
+    background: rgba(56, 189, 248, 0.15);
+    color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  nav.toc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 24px;
+    margin-bottom: 32px;
+  }
+  nav.toc h2 {
+    margin: 0 0 10px;
+    font-size: 1.05rem;
+    color: var(--accent);
+  }
+  nav.toc ul {
+    margin: 0;
+    padding-left: 20px;
+    columns: 2;
+  }
+  nav.toc a {
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.92rem;
+  }
+  nav.toc a:hover { color: var(--accent); text-decoration: underline; }
+  section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 26px 30px;
+    margin-bottom: 28px;
+  }
+  h2 {
+    margin-top: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    color: #fff;
+    font-size: 1.38rem;
+  }
+  h3 {
+    color: var(--accent);
+    font-size: 1.12rem;
+    margin-top: 22px;
+    margin-bottom: 8px;
+  }
+  h4 {
+    color: var(--accent-2);
+    font-size: 1rem;
+    margin-top: 16px;
+    margin-bottom: 6px;
+  }
+  pre {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    overflow-x: auto;
+    font-family: "Fira Code", Consolas, Monaco, monospace;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: #cbd5e1;
+  }
+  code {
+    font-family: "Fira Code", Consolas, Monaco, monospace;
+    background: rgba(15, 23, 42, 0.75);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.88em;
+    color: #7dd3fc;
+  }
+  pre code { background: transparent; padding: 0; color: inherit; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 0.92rem;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: rgba(15, 23, 42, 0.85);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: rgba(15, 23, 42, 0.35); }
+  .callout {
+    background: rgba(56, 189, 248, 0.08);
+    border-left: 4px solid var(--accent);
+    padding: 14px 18px;
+    border-radius: 0 8px 8px 0;
+    margin: 16px 0;
+    font-size: 0.94rem;
+  }
+  .callout.boss {
+    background: rgba(248, 113, 113, 0.08);
+    border-left-color: var(--danger);
+  }
+  .formula {
+    background: var(--surface-2);
+    border: 1px dashed var(--border);
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-family: "Cambria Math", "Times New Roman", serif;
+    font-size: 1.02rem;
+    color: #f8fafc;
+    margin: 12px 0;
+    text-align: center;
+  }
+  .tag-boss {
+    background: rgba(248, 113, 113, 0.2);
+    color: var(--danger);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .tag-normal {
+    background: rgba(52, 211, 153, 0.2);
+    color: var(--success);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <span class="badge">UNIFIED ARCHITECTURE SPECIFICATION v2.0</span>
+    <h1>게임 시스템 확장 및 3스테이지 주기 SAT 보스 아키텍처 설계서</h1>
+    <p>객체지향(OOP) 및 데이터 주도형(Data-Driven) 리팩토링 기반 위에 <strong>매 3스테이지(Stage 3, 6, 9, ...)마다 SAT 기하학 도형 보스전</strong>이 통합 동작하도록 재설계한 통합 기술 명세서입니다.</p>
+  </header>
+
+  <nav class="toc">
+    <h2>목차 (Table of Contents)</h2>
+    <ul>
+      <li><a href="#sec1">1. 통합 아키텍처 및 스테이지 진행 파이프라인</a></li>
+      <li><a href="#sec2">2. 통합 데이터 구조 (GAME_DATA &amp; Stage 스케줄링)</a></li>
+      <li><a href="#sec3">3. 엔티티 계층 통합: BaseEnemy, EnemyFactory &amp; GeometricBoss</a></li>
+      <li><a href="#sec4">4. SAT 물리 엔진 및 동적 환경/연쇄 폭발 상호작용</a></li>
+      <li><a href="#sec5">5. 기하학 도형 보스 AI 상태 머신 및 패턴 스케줄러</a></li>
+      <li><a href="#sec6">6. 보스 5대 패턴 실행 로직 및 리팩토링 시스템 연동</a></li>
+      <li><a href="#sec7">7. 무기(Weapon), 투사체(Projectile) 및 상점(ShopSystem) 연동</a></li>
+      <li><a href="#sec8">8. 아키텍처 리팩토링 전·후 통합 비교표</a></li>
+    </ul>
+  </nav>
+
+  <!-- SECTION 1 -->
+  <section id="sec1">
+    <h2>1. 통합 아키텍처 및 스테이지 진행 파이프라인</h2>
+    <p>기존의 일반 웨이브 중심 OOP 리팩토링 설계와 SAT 기하학 보스 전투 설계를 단일 <code>StageManager</code> 및 공통 <code>SATCollider</code> 파이프라인으로 통합합니다. 스테이지 번호(<code>stage % 3 === 0</code>)에 따라 <strong>일반 웨이브 모드</strong>와 <strong>보스 레이드 모드</strong>가 자동으로 전환됩니다.</p>
+
+    <pre><code>[StageManager.startStage(stage)]
+       │
+       ├──▶ (stage % 3 !== 0) : [Normal Wave Mode]
+       │      └─ EnemyFactory.spawnWave(stage) ──▶ Melee / Ranged / Splitter 생성
+       │      └─ 모든 일반 몬스터 처치 시 스테이지 클리어 ──▶ ShopSystem 오픈
+       │
+       └──▶ (stage % 3 === 0) : [Boss Raid Mode - Stage 3, 6, 9, ...]
+              └─ 스테이지 배수(bossTier = stage / 3)에 비례해 보스 HP·패턴 속도 스케일링
+              └─ EnemyFactory.createBoss(stage) ──▶ GeometricBossController 인스턴스화
+              └─ 특수 기믹(분열 포위 / 도형 낙하)이 필드 Obstacle 및 ExplosionManager와 실시간 상호작용
+              └─ 보스 격파 시 잔여 소환물(분신, 낙하 블록, 투사체) 일괄 정리 ──▶ 보스 보상 + ShopSystem 오픈</code></pre>
+
+    <div class="callout boss">
+      <strong>핵심 통합 원칙:</strong> 보스(<code>GeometricBossController</code>)는 별도의 예외적 물리 엔진을 쓰지 않고, 일반 적(<code>BaseEnemy</code>) 및 파괴 가능 장애물(<code>DestructibleObstacle</code>)과 동일한 <strong>통합 <code>SATCollider</code> 인터페이스</strong>를 공유합니다. 따라서 플레이어의 관통탄(<code>pierceCount</code>), 폭발(<code>ExplosionManager</code>), 폭탄통 연쇄 폭발이 보스와 보스 소환물에도 일관된 규칙으로 적용됩니다.
+    </div>
+  </section>
+
+  <!-- SECTION 2 -->
+  <section id="sec2">
+    <h2>2. 통합 데이터 구조 (GAME_DATA &amp; Stage 스케줄링)</h2>
+    <p>일반 몬스터 프리셋(<code>enemyTypes</code>)과 함께 3스테이지마다 등장하는 기하학 보스 프리셋(<code>bossTypes</code>) 및 스테이지 규칙 생성기(<code>StageConfigResolver</code>)를 데이터 주도형으로 정의합니다.</p>
+
+    <pre><code>const GAME_DATA = {
+  // 1. 일반 몬스터 프리셋
+  enemyTypes: {
+    rusher:   { hp: 50,  speed: 180, radius: 14, color: "#ff4d4d", aiType: "melee" },
+    tank:     { hp: 250, speed: 70,  radius: 24, color: "#8c8c8c", aiType: "melee" },
+    shooter:  { hp: 80,  speed: 100, radius: 16, color: "#4da6ff", aiType: "ranged", attackRange: 300 },
+    splitter: { hp: 120, speed: 110, radius: 20, color: "#b366ff", aiType: "splitter", spawnCount: 2 }
+  },
+
+  // 2. 3스테이지 주기 SAT 기하학 도형 보스 프리셋
+  bossTypes: {
+    geometric_polyhedron: {
+      baseHp: 2400,
+      hpScalePerTier: 1.45,       // Stage 3(Tier 1): 2400, Stage 6(Tier 2): 3480, Stage 9(Tier 3): 5046...
+      speedScalePerTier: 1.08,    // 보스 티어당 이동 및 패턴 템포 가속
+      baseRecoveryTime: 1.8,      // 기본 후딜레이(초)
+      polyhedronVertices: "icosahedron", // 정다면체 기반 로컬 정점 데이터
+      patterns: [
+        { id: "RotationCharge",    baseWeight: 30, minRange: 5,  maxRange: 35, cooldown: 4.0 },
+        { id: "VertexBarrage",     baseWeight: 35, minRange: 10, maxRange: 50, cooldown: 5.0 },
+        { id: "LaserGridSweep",    baseWeight: 25, minRange: 0,  maxRange: 25, cooldown: 8.0 },
+        { id: "MitosisSurround",   baseWeight: 15, minRange: 0,  maxRange: 50, cooldown: 25.0, unlockPhase: 2 },
+        { id: "TessellationDrop",  baseWeight: 20, minRange: 8,  maxRange: 45, cooldown: 14.0 }
+      ]
+    }
+  },
+
+  // 3. 스테이지 정의 및 3배수 보스 자동 판별 규칙
+  getStageConfig(stageNumber) {
+    const isBossStage = (stageNumber % 3 === 0);
+    if (isBossStage) {
+      const bossTier = Math.floor(stageNumber / 3);
+      return {
+        stage: stageNumber,
+        mode: "BOSS",
+        bossId: "geometric_polyhedron",
+        bossTier,
+        // 보스전 중 필드에 배치되는 파괴 가능 엄폐물 및 폭탄통 수
+        initialObstacles: { crates: 4, explosiveBarrels: 2 + Math.min(bossTier, 3) },
+        // 보스전 중 주기적 소환 잡몹 보조 풀 (Phase 2 이상에서 소규모 증원 가능)
+        supportSpawnPool: [
+          { type: "rusher", weight: 70 },
+          { type: "shooter", weight: 30 }
+        ]
+      };
+    }
+
+    return {
+      stage: stageNumber,
+      mode: "NORMAL",
+      spawnPool: [
+        { type: "rusher",   weight: Math.max(20, 70 - stageNumber * 4) },
+        { type: "shooter",  weight: 30 },
+        { type: "tank",     weight: stageNumber >= 2 ? 15 + stageNumber * 2 : 0 },
+        { type: "splitter", weight: stageNumber >= 4 ? 10 + stageNumber * 2 : 0 }
+      ]
+    };
+  }
+};</code></pre>
+  </section>
+
+  <!-- SECTION 3 -->
+  <section id="sec3">
+    <h2>3. 엔티티 계층 통합: BaseEnemy, EnemyFactory &amp; GeometricBoss</h2>
+    <p>기존의 <code>BaseEnemy</code> 상속 트리에 보스 엔티티 계층을 편입시켜, 생명주기(<code>update</code>, <code>takeDamage</code>, <code>onDeath</code>)와 충돌 판정을 일원화합니다.</p>
+
+    <h3>3.1 통합 클래스 계층 구조</h3>
+    <pre><code>CombatEntity (공통 위치 P, 회전 R, 스케일 S, SATCollider, hp, takeDamage())
+ ├── BaseEnemy (일반 적 추상 클래스)
+ │    ├── MeleeEnemy      : 최단 경로 추적 및 접촉 근접 공격
+ │    ├── RangedEnemy     : 적정 사거리 유지 및 적 Projectile 발사
+ │    └── SplitterEnemy   : onDeath() 시 소형 하위 몬스터 N마리 분열 소환
+ │
+ └── GeometricBossController (3스테이지 주기 보스 클래스)
+      ├── PatternScheduler        : 1순위 강제 큐 / 2순위 필터링 / 3순위 유틸리티 가중치 룰렛
+      ├── SubPolyhedronEntity     : '분열 포위' 패턴 시 생성되는 3~4개 분신 개체 (isRealCore 포함)
+      └── SATProjectile           : '파편 사출' 패턴 시 생성되는 도탄(Bounce) 사면체 투사체</code></pre>
+
+    <h3>3.2 확장된 <code>EnemyFactory</code> 역할</h3>
+    <ul>
+      <li><strong><code>EnemyFactory.createFromPool(stageConfig)</code>:</strong> 일반 스테이지(<code>stage % 3 !== 0</code>)에서 <code>spawnPool</code> 가중치 룰렛을 돌려 <code>MeleeEnemy</code>, <code>RangedEnemy</code>, <code>SplitterEnemy</code> 인스턴스를 생성합니다.</li>
+      <li><strong><code>EnemyFactory.createBoss(stageConfig)</code>:</strong> 보스 스테이지(<code>stage % 3 === 0</code>)에서 <code>bossTier = stage / 3</code>를 계산하여 보스의 최대 체력(<code>baseHp * hpScalePerTier^(bossTier - 1)</code>), 패턴 쿨타임 배율, <code>PatternScheduler</code>를 초기화한 <code>GeometricBossController</code> 인스턴스를 반환합니다.</li>
+    </ul>
+  </section>
+
+  <!-- SECTION 4 -->
+  <section id="sec4">
+    <h2>4. SAT 물리 엔진 및 동적 환경/연쇄 폭발 상호작용</h2>
+    <p>기존 장애물 시스템(<code>PolygonObstacle</code>, <code>DestructibleObstacle</code>)과 보스전의 3D/2.5D 다면체 충돌(<code>SATCollider</code>)을 단일 충돌 파이프라인으로 통합합니다.</p>
+
+    <h3>4.1 <code>SATCollider</code> 연산 파이프라인</h3>
+    <ul>
+      <li><strong>월드 정점 및 축 갱신 (<code>UpdateTransform</code>):</strong> 보스 본체, 회전 돌진 히트박스, 레이저 OBB, 낙하 블록의 위치($P$), 회전($R$), 스케일($S$)이 바뀔 때마다 월드 정점을 갱신합니다.</li>
+    </ul>
+    <div class="formula">V<sub>world</sub> = R · (S ⊙ V<sub>local</sub>) + P</div>
+    <ul>
+      <li><strong>분리축 후보군 (<code>worldAxes</code>):</strong> 개체 A의 면 법선 벡터, 개체 B의 면 법선 벡터, 두 개체의 모서리(Edge) 외적 벡터를 정규화하여 구성합니다.</li>
+      <li><strong>최소 이동 벡터 (MTV) 및 Early Exit:</strong> 모든 축 투영 <code>[min, max]</code> 중 하나라도 겹치지 않으면 즉시 <code>isIntersecting = false</code>를 반환하며, 모두 겹치면 최소 침투 깊이(<code>penetrationDepth</code>)와 충돌 법선(<code>collisionNormal</code>)을 산출합니다.</li>
+    </ul>
+
+    <h3>4.2 환경 오브젝트 계층과 보스 패턴의 상호작용</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>클래스명</th>
+          <th>상속 관계</th>
+          <th>역할 및 보스전 상호작용 메커니즘</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>PolygonObstacle</code></td>
+          <td>기반 정적 지형</td>
+          <td>외곽 벽 및 고정 기둥. 보스의 <code>RotationCharge(돌진)</code> 충돌 시 보스를 정지시키고, <code>SATProjectile</code> 충돌 시 반사 벡터(<code>V_reflect</code>)를 계산해 도탄시킵니다.</td>
+        </tr>
+        <tr>
+          <td><code>DestructibleObstacle</code></td>
+          <td><code>PolygonObstacle</code> 상속</td>
+          <td>상자 및 일반 엄폐물. 플레이어 무기뿐만 아니라 보스의 돌진, 레이저 스윕, 도형 낙하 충격에 의해 <code>takeDamage()</code>를 입고 파괴됩니다.</td>
+        </tr>
+        <tr>
+          <td><code>ExplosiveBarrel</code></td>
+          <td><code>DestructibleObstacle</code> 상속</td>
+          <td><code>hp &lt;= 0</code> 시 <code>ExplosionManager.trigger()</code>를 호출해 반경 내 <strong>보스 본체, 코어 분신(<code>isRealCore</code>), 인접 폭탄통</strong>에 광역 및 연쇄 폭발 피해를 입힙니다.</td>
+        </tr>
+        <tr>
+          <td><code>TerrainSATBlock</code></td>
+          <td><code>DestructibleObstacle</code> 상속</td>
+          <td>보스의 <strong>패턴 5(도형 낙하)</strong>로 하늘에서 떨어지는 거대 다면체 블록입니다. 낙하 중(<code>!isGrounded</code>)엔 피격 판정, 착지 후(<code>isGrounded = true</code>)엔 <code>blockLifeTime</code> 동안 플레이어가 보스의 <strong>레이저 스윕</strong>이나 <strong>파편 사출</strong>을 피하는 동적 엄폐물로 활용됩니다.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- SECTION 5 -->
+  <section id="sec5">
+    <h2>5. 기하학 도형 보스 AI 상태 머신 및 패턴 스케줄러</h2>
+    <p>Stage 3, 6, 9 등 3의 배수 스테이지에 스폰된 보스는 매 물리 프레임(<code>FixedUpdate</code>)마다 상태 머신과 하이브리드 패턴 스케줄러를 구동합니다.</p>
+
+    <h3>5.1 상태 머신 (<code>GeometricBossController</code>) 및 페이즈 전환</h3>
+    <pre><code>[Idle] ──(PatternScheduler.SelectNextPattern)──▶ [Telegraph (전조)]
+  ▲                                                    │
+  │                                              (전조 시간 만료)
+  │                                                    ▼
+[Recovery (가변 후딜레이)] ◀──(패턴 종료 조건)── [Executing (패턴 실행)]
+  │
+  └──(특수 기믹 파훼: 코어 분신 파괴)──▶ [Groggy (그로기 3.5초, 받는 피해 1.5배)] ──▶ [Idle]</code></pre>
+
+    <ul>
+      <li><strong>Phase 1 (HP 100% ~ 61%):</strong> 기본 3종 패턴(회전 돌진, 파편 사출, 레이저 스윕)과 도형 낙하 위주로 운용합니다.</li>
+      <li><strong>Phase 2 (HP 60% ~ 31%):</strong> 진입 즉시 <code>forcedNextQueue</code>에 <strong><code>Pattern_TessellationDrop(도형 낙하)</code></strong>을 1회 강제 삽입하며, 특수 패턴 <strong><code>Pattern_MitosisSurround(분열 포위)</code></strong>가 해금됩니다.</li>
+      <li><strong>Phase 3 (HP 30% ~ 0%):</strong> 진입 즉시 <code>forcedNextQueue</code>에 <strong><code>Pattern_MitosisSurround(분열 포위)</code></strong>를 1회 강제 삽입하고, 후딜레이 단축 및 광폭화 가중치가 적용됩니다.</li>
+    </ul>
+
+    <h3>5.2 하이브리드 패턴 스케줄러 (<code>PatternScheduler</code>) 3단계 알고리즘</h3>
+    <ol>
+      <li><strong>1순위 — 강제 실행 큐 (<code>forcedNextQueue</code>):</strong> 페이즈 전환 트리거 또는 콤보 연계(<code>EnqueueComboChain</code>)로 예약된 패턴이 있으면 거리와 쿨타임을 무시하고 최우선 실행합니다.</li>
+      <li><strong>2순위 — 후보군 필터링:</strong> 직전 실행 패턴(<code>lastExecutedID</code>) 제외, 잔여 쿨타임(<code>cooldownTimers[id] &gt; 0</code>) 제외, 유효 교전 거리(<code>validRange</code>) 밖 패턴을 제외합니다.</li>
+      <li><strong>3순위 — 유틸리티 가중치 룰렛 (<code>EvaluateUtilityWeight</code>):</strong> 아래 수식으로 동적 가중치를 산출해 룰렛 휠 방식으로 다음 패턴을 결정합니다.</li>
+    </ol>
+    <div class="formula">W<sub>final</sub> = W<sub>base</sub> × M<sub>distance</sub> × M<sub>phase</sub> × M<sub>context</sub></div>
+
+    <h3>5.3 패턴 종료 후 가변 후딜레이 연산</h3>
+    <div class="formula">T<sub>recovery</sub> = (T<sub>base_recovery</sub> / speedScalePerTier) × max(0.5, 0.5 + 0.5 × bossHPRatio)</div>
+  </section>
+
+  <!-- SECTION 6 -->
+  <section id="sec6">
+    <h2>6. 보스 5대 패턴 실행 로직 및 리팩토링 시스템 연동</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 20%;">패턴명</th>
+          <th style="width: 14%;">기본 가중치 / 사거리</th>
+          <th style="width: 44%;">실행 및 종료 메커니즘</th>
+          <th style="width: 22%;">기존 시스템 연동 포인트</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. 회전 및 축 변형 돌진</strong><br><code>RotationCharge</code></td>
+          <td><code>W: 30</code><br><code>5m ~ 35m</code><br>(10m 이하 1.5배)</td>
+          <td>플레이어 위치 스냅샷 방향(<code>D_charge</code>)으로 등가속 돌진하며 로컬 X/Y축 고속 회전으로 <code>SATCollider</code> 투영 크기를 실시간 변형합니다. 벽·플레이어·블록 충돌 또는 최대 거리 도달 시 종료합니다.</td>
+          <td>충돌 경로상의 <code>DestructibleObstacle</code>과 <code>TerrainSATBlock</code>을 즉시 파괴하며, 폭탄통 충돌 시 <strong>연쇄 폭발</strong>을 유발합니다.</td>
+        </tr>
+        <tr>
+          <td><strong>2. 기하학 파편 사출</strong><br><code>VertexBarrage</code></td>
+          <td><code>W: 35</code><br><code>10m ~ 50m</code><br>(20m 이상 1.6배)</td>
+          <td>전방 반구 꼭짓점에서 소형 사면체 <code>SATProjectile</code>을 순차 발사합니다. 벽이나 블록 충돌 시 법선 벡터(<code>N</code>) 기준 반사(<code>V_reflect</code>)하여 도탄됩니다.</td>
+          <td>플레이어 <code>Weapon</code>의 투사체 시스템과 동일한 <code>Projectile</code> 기반 클래스 구조를 공유하여 일관된 충돌 처리를 수행합니다.</td>
+        </tr>
+        <tr>
+          <td><strong>3. 공간 분할 레이저 스윕</strong><br><code>LaserGridSweep</code></td>
+          <td><code>W: 25</code><br><code>0m ~ 25m</code><br>(지상 체공 시 1.4배)</td>
+          <td>보스가 부양 후 십자(+) 형태의 회전 직육면체 OBB(<code>SATCollider[]</code>) 2개를 생성해 Y축 회전 스윕합니다. 스윕 지속 시간 종료 시 복귀합니다.</td>
+          <td>필드에 남아있는 <code>TerrainSATBlock</code> 뒤에 숨거나 점프/회피 기동으로 사각지대를 확보할 수 있습니다.</td>
+        </tr>
+        <tr>
+          <td><strong>4. 도형 분열 및 포위</strong><br><code>MitosisSurround</code><br><span class="tag-boss">Phase 2+ 특수</span></td>
+          <td><code>W: 15</code><br><code>0m ~ 50m</code><br>(쿨타임 25초)</td>
+          <td>본체 충돌/렌더링을 숨기고 플레이어 주위 원형 궤도에 3~4개 분신(<code>SubPolyhedronEntity</code>)을 스폰합니다. 공전 후 순차 돌진하며, <code>isRealCore = true</code>인 본체 코어 파괴 시 즉시 <strong>그로기(Groggy)</strong>에 빠집니다.</td>
+          <td>관통 무기(<code>pierceCount</code>)나 폭발 무기(<code>aoeRadius</code>)로 다수 분신을 동시에 타격해 코어 분신을 빠르게 색출할 수 있습니다.</td>
+        </tr>
+        <tr>
+          <td><strong>5. 중력 역전 및 도형 낙하</strong><br><code>TessellationDrop</code><br><span class="tag-boss">특수 패턴</span></td>
+          <td><code>W: 20</code><br><code>8m ~ 45m</code><br>(블록 0개 시 1.8배)</td>
+          <td>보스 도약 후 플레이어 예측 위치 상공에서 거대 다면체 <code>TerrainSATBlock</code>을 투하합니다. 착지 후 지형 엄폐물이 되며, 종료 시 <strong>40% 확률</strong>로 <code>RotationCharge</code> 콤보를 큐에 예약합니다.</td>
+          <td><code>TerrainSATBlock</code>이 <code>DestructibleObstacle</code>을 상속하므로 플레이어가 직접 사격해 부수거나, 후속 콤보 돌진을 유도해 자폭시킬 수 있습니다.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- SECTION 7 -->
+  <section id="sec7">
+    <h2>7. 무기(Weapon), 투사체(Projectile) 및 상점(ShopSystem) 연동</h2>
+    <p>3스테이지마다 찾아오는 보스전을 대비하기 위해 플레이어의 무기 전략과 스테이지 연동 상점 규칙을 보스 주기(Stage 1~2 준비 → Stage 3 보스 → Stage 4~5 준비 → Stage 6 보스)에 맞춰 조율합니다.</p>
+
+    <h3>7.1 보스전 대응 <code>Weapon</code> &amp; <code>Projectile</code> 전략</h3>
+    <ul>
+      <li><strong><code>pierceCount</code> (관통 속성):</strong> 보스의 <code>MitosisSurround(분열 포위)</code> 패턴에서 여러 분신을 관통하여 코어 분신(<code>isRealCore</code>)에 직접 유효타를 누적하는 데 핵심 역할을 합니다.</li>
+      <li><strong><code>aoeRadius</code> (광역 폭발 속성):</strong> <code>ExplosionManager</code>를 호출해 보스의 다중 히트박스와 주변 <code>ExplosiveBarrel</code>(폭탄통)을 동시에 기폭시켜 보스에게 대량의 연쇄 폭발 피해를 입힙니다.</li>
+      <li><strong><code>homing</code> (유도 보정 속성):</strong> <code>RotationCharge</code>로 고속 회전·이동하거나 공중 부양 중인 보스 본체를 안정적으로 추적합니다.</li>
+    </ul>
+
+    <h3>7.2 3스테이지 주기 연동 <code>ShopSystem</code> 확장 예시</h3>
+    <pre><code>const SHOP_ITEMS = [
+  { id: "max_hp_up",     name: "MAX HP +20",        cost: 100, unlockStage: 1, maxPurchases: 5, type: "upgrade" },
+  { id: "pierce_mod",    name: "PIERCING ROUNDS",   cost: 180, unlockStage: 2, maxPurchases: 1, type: "weapon_mod" },
+  { id: "plasma_rifle",  name: "PLASMA RIFLE",      cost: 250, unlockStage: 2, maxPurchases: 1, type: "weapon" },
+  // Stage 3 첫 보스 격파 직후 해금되는 보스 티어 보상 무기/업그레이드
+  { id: "rocket_launcher", name: "HOMING LAUNCHER", cost: 400, unlockStage: 3, maxPurchases: 1, type: "weapon" },
+  { id: "dash_cooldown", name: "THRUSTER OVERCLOCK",cost: 220, unlockStage: 3, maxPurchases: 3, type: "upgrade" }
+];</code></pre>
+  </section>
+
+  <!-- SECTION 8 -->
+  <section id="sec8">
+    <h2>8. 아키텍처 리팩토링 전·후 통합 비교표</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 16%;">시스템 영역</th>
+          <th style="width: 26%;">기존 구조 (절차적 / 정적)</th>
+          <th style="width: 28%;">1차 OOP 리팩토링 구조</th>
+          <th style="width: 30%;">최종 통합 구조 (3스테이지 주기 SAT 보스 포함)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>스테이지 진행</strong></td>
+          <td>단일 스탯 증가형 무한 웨이브</td>
+          <td><code>spawnPool</code> 가중치 기반 일반 웨이브</td>
+          <td><code>StageManager</code>가 <code>stage % 3 === 0</code> 판별 후 일반 웨이브와 <strong>SAT 보스 레이드</strong> 자동 전환</td>
+        </tr>
+        <tr>
+          <td><strong>적 / 보스 엔티티</strong></td>
+          <td><code>enemyHp</code>, <code>enemySpeed</code> 정적 변수</td>
+          <td><code>EnemyFactory</code> + <code>Melee</code> / <code>Ranged</code> / <code>Splitter</code></td>
+          <td>공통 <code>CombatEntity</code> 하위에 일반 적과 <strong><code>GeometricBossController</code>(티어 스케일링)</strong> 통합</td>
+        </tr>
+        <tr>
+          <td><strong>충돌 및 장애물</strong></td>
+          <td>단순 정점 배열 <code>Array&lt;{x, y}&gt;</code></td>
+          <td><code>PolygonObstacle</code> + 연쇄 폭발 <code>DestructibleObstacle</code></td>
+          <td>통합 <code>SATCollider</code>로 보스 회전 히트박스, 레이저 OBB, 낙하 지형(<code>TerrainSATBlock</code>) 및 연쇄 폭발 통합</td>
+        </tr>
+        <tr>
+          <td><strong>AI 및 패턴</strong></td>
+          <td>단순 플레이어 직선 추적</td>
+          <td>타입별 <code>updateAI()</code> 오버라이딩</td>
+          <td>보스 상태 머신 + <strong>하이브리드 <code>PatternScheduler</code></strong> (강제 큐 + 거리 필터 + 유틸리티 가중치 룰렛)</td>
+        </tr>
+        <tr>
+          <td><strong>무기 및 상점</strong></td>
+          <td>하드코딩 발사문 &amp; 고정 5종 상점</td>
+          <td><code>Weapon</code>/<code>Projectile</code> 분리 + <code>ShopSystem</code> 해금 필터</td>
+          <td>관통·폭발·유도 탄환으로 보스 기믹(분열·엄폐물) 공략 + <strong>보스 격파 스테이지(3, 6, 9...) 연동 장비 해금</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+</body>
+</html>

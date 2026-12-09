@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>OOP & Data-Driven Top-Down Shooter</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background-color: #121216;
+    color: #e0e0e8;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #game-container {
+    position: relative;
+    width: 1000px;
+    height: 700px;
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+    border: 2px solid #2c2c38;
+    background: #1a1a22;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  #hud {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    font-size: 14px;
+    font-weight: bold;
+    text-shadow: 1px 1px 2px #000;
+  }
+  .hud-group {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    background: rgba(18, 18, 24, 0.75);
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid #333344;
+  }
+  .bar-container {
+    width: 140px;
+    height: 14px;
+    background: #2b2b36;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid #444;
+  }
+  #hp-bar {
+    width: 100%;
+    height: 100%;
+    background: #4cd964;
+    transition: width 0.1s;
+  }
+  #weapon-bar {
+    position: absolute;
+    bottom: 14px;
+    left: 16px;
+    display: flex;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .weapon-slot {
+    background: rgba(18, 18, 24, 0.8);
+    border: 1px solid #3a3a4a;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #888;
+  }
+  .weapon-slot.active {
+    border-color: #ffcc00;
+    color: #fff;
+    background: rgba(50, 45, 20, 0.85);
+  }
+  #controls-hint {
+    position: absolute;
+    bottom: 14px;
+    right: 16px;
+    background: rgba(18, 18, 24, 0.75);
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #aaa;
+    pointer-events: none;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(12, 12, 18, 0.88);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+  .hidden { display: none !important; }
+  h1 { font-size: 32px; margin-bottom: 10px; color: #ffcc00; letter-spacing: 1px; }
+  h2 { font-size: 24px; margin-bottom: 16px; color: #4da6ff; }
+  p { margin-bottom: 20px; color: #bbb; text-align: center; line-height: 1.5; }
+  button {
+    background: #ffcc00;
+    color: #121216;
+    border: none;
+    padding: 12px 28px;
+    font-size: 16px;
+    font-weight: bold;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
+  }
+  button:hover { background: #ffe066; transform: scale(1.03); }
+  button:disabled {
+    background: #444;
+    color: #888;
+    cursor: not-allowed;
+    transform: none;
+  }
+  #shop-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    width: 680px;
+    max-height: 400px;
+    overflow-y: auto;
+    margin-bottom: 24px;
+    padding: 4px;
+  }
+  .shop-card {
+    background: #1e1e28;
+    border: 1px solid #3a3a4c;
+    border-radius: 8px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .shop-card h3 { font-size: 16px; color: #fff; margin-bottom: 4px; }
+  .shop-card .desc { font-size: 12px; color: #aaa; margin-bottom: 10px; }
+  .shop-card .meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+  }
+  .shop-card button { padding: 6px 14px; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="gameCanvas" width="1000" height="700"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <span>HP</span>
+      <div class="bar-container"><div id="hp-bar"></div></div>
+      <span id="hp-text">100 / 100</span>
+    </div>
+    <div class="hud-group">
+      <span id="stage-text">STAGE 1</span>
+      <span>|</span>
+      <span id="wave-text">남은 적: 0</span>
+    </div>
+    <div class="hud-group">
+      <span style="color:#ffcc00;">GOLD: <span id="gold-text">0</span></span>
+      <span>|</span>
+      <span id="ammo-text">AMMO: 12 / 12</span>
+    </div>
+  </div>
+
+  <div id="weapon-bar"></div>
+  <div id="controls-hint">이동: WASD | 조준/사격: 마우스 | 재장전: R | 무기교체: 1~4 / 휠 | 상점: B (스테이지 클리어 시 자동 오픈)</div>
+
+  <!-- 시작 화면 -->
+  <div id="start-overlay" class="overlay">
+    <h1>TACTICAL ARENA: OOP EDITION</h1>
+    <p>객체지향(OOP) & 데이터 주도형 아키텍처 기반 탑다운 슈터<br>다양한 적, 파괴 가능한 장애물과 연쇄 폭발, 무기 및 상점 시스템을 체험하세요.</p>
+    <button id="btn-start">게임 시작</button>
+  </div>
+
+  <!-- 상점 화면 -->
+  <div id="shop-overlay" class="overlay hidden">
+    <h2>STAGE CLEAR - ARMORY SHOP</h2>
+    <p style="margin-bottom: 12px;">현재 보유 골드: <strong id="shop-gold" style="color:#ffcc00;">0</strong> G (해금 스테이지 및 구매 한도 자동 반영)</p>
+    <div id="shop-grid"></div>
+    <button id="btn-next-stage">다음 스테이지 출격</button>
+  </div>
+
+  <!-- 게임 오버 화면 -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <h1 style="color:#ff4d4d;">MISSION FAILED</h1>
+    <p id="gameover-stats">도달 스테이지: 1 | 처치 수: 0</p>
+    <button id="btn-restart">다시 시작</button>
+  </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 0. 데이터 주도형 게임 설정 (GAME_DATA & SHOP_ITEMS)
+ * ============================================================================
+ */
+const GAME_DATA = {
+  enemyTypes: {
+    rusher: { name: "Rusher", hp: 45, speed: 185, radius: 14, color: "#ff4d4d", aiType: "melee", damage: 12, gold: 15 },
+    tank: { name: "Tank", hp: 220, speed: 75, radius: 24, color: "#8c8c8c", aiType: "melee", damage: 25, gold: 35 },
+    shooter: { name: "Shooter", hp: 75, speed: 105, radius: 16, color: "#4da6ff", aiType: "ranged", attackRange: 310, fireRate: 1.6, damage: 10, gold: 25 },
+    splitter: { name: "Splitter", hp: 110, speed: 115, radius: 21, color: "#b366ff", aiType: "splitter", spawnCount: 2, damage: 15, gold: 30 },
+    mini_splitter: { name: "Mini", hp: 30, speed: 200, radius: 10, color: "#d9b3ff", aiType: "melee", damage: 8, gold: 10 }
+  },
+  weapons: {
+    pistol: {
+      id: "pistol", name: "9MM PISTOL", fireRate: 0.25, maxAmmo: 15, reloadTime: 1.0,
+      damage: 25, speed: 680, spread: 0.03, count: 1, pierceCount: 0, aoeRadius: 0, homing: 0, color: "#ffe066"
+    },
+    shotgun: {
+      id: "shotgun", name: "COMBAT SHOTGUN", fireRate: 0.75, maxAmmo: 6, reloadTime: 1.5,
+      damage: 18, speed: 600, spread: 0.28, count: 6, pierceCount: 0, aoeRadius: 0, homing: 0, color: "#ff9933"
+    },
+    plasma_rifle: {
+      id: "plasma_rifle", name: "PLASMA RIFLE", fireRate: 0.14, maxAmmo: 30, reloadTime: 1.3,
+      damage: 22, speed: 750, spread: 0.05, count: 1, pierceCount: 2, aoeRadius: 0, homing: 0, color: "#33ccff"
+    },
+    rocket_launcher: {
+      id: "rocket_launcher", name: "HOMING ROCKET", fireRate: 1.1, maxAmmo: 4, reloadTime: 1.8,
+      damage: 95, speed: 440, spread: 0.02, count: 1, pierceCount: 0, aoeRadius: 95, homing: 4.5, color: "#ff4d4d"
+    }
+  },
+  stages: [
+    {
+      stage: 1, totalEnemies: 10, spawnInterval: 1.4,
+      spawnPool: [
+        { type: "rusher", weight: 75 },
+        { type: "shooter", weight: 25 }
+      ]
+    },
+    {
+      stage: 2, totalEnemies: 16, spawnInterval: 1.2,
+      spawnPool: [
+        { type: "rusher", weight: 50 },
+        { type: "shooter", weight: 30 },
+        { type: "splitter", weight: 20 }
+      ]
+    },
+    {
+      stage: 3, totalEnemies: 22, spawnInterval: 1.0,
+      spawnPool: [
+        { type: "rusher", weight: 35 },
+        { type: "shooter", weight: 25 },
+        { type: "splitter", weight: 20 },
+        { type: "tank", weight: 20 }
+      ]
+    }
+  ]
+};
+
+const SHOP_ITEMS = [
+  { id: "max_hp_up", name: "MAX HP +25 & HEAL", desc: "최대 체력을 25 늘리고 체력을 모두 회복합니다.", cost: 80, unlockStage: 1, maxPurchases: 5, type: "upgrade" },
+  { id: "speed_up", name: "EXO BOOTS (+10% SPD)", desc: "플레이어 이동 속도가 10% 증가합니다.", cost: 90, unlockStage: 1, maxPurchases: 3, type: "upgrade" },
+  { id: "shotgun", name: "COMBAT SHOTGUN", desc: "근거리에서 6발의 산탄을 동시에 발사합니다.", cost: 140, unlockStage: 1, maxPurchases: 1, type: "weapon" },
+  { id: "plasma_rifle", name: "PLASMA RIFLE", desc: "빠른 연사력과 적 2명을 관통하는 플라즈마탄을 발사합니다.", cost: 220, unlockStage: 2, maxPurchases: 1, type: "weapon" },
+  { id: "rocket_launcher", name: "HOMING ROCKET", desc: "적을 추적하며 착탄 시 광역 폭발을 일으키는 로켓포입니다.", cost: 320, unlockStage: 3, maxPurchases: 1, type: "weapon" }
+];
+
+/**
+ * ============================================================================
+ * 유틸리티 및 SAT 충돌 판정 모듈
+ * ============================================================================
+ */
+const SAT = {
+  circleVsCircle(x1, y1, r1, x2, y2, r2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const distSq = dx * dx + dy * dy;
+    const radSum = r1 + r2;
+    return distSq <= radSum * radSum;
+  },
+
+  // 원과 볼록 다각형(PolygonObstacle)의 SAT 충돌 및 최소 밀어내기 벡터(MTV) 계산
+  circleVsPolygon(cx, cy, radius, vertices) {
+    let minOverlap = Infinity;
+    let smallestAxis = null;
+
+    const axes = [];
+    for (let i = 0; i < vertices.length; i++) {
+      const p1 = vertices[i];
+      const p2 = vertices[(i + 1) % vertices.length];
+      const edgeX = p2.x - p1.x;
+      const edgeY = p2.y - p1.y;
+      const len = Math.hypot(edgeX, edgeY);
+      if (len > 0) axes.push({ x: -edgeY / len, y: edgeX / len });
+    }
+
+    // 원 중심에서 가장 가까운 정점 방향 축 추가
+    let closestDistSq = Infinity;
+    let closestVert = vertices[0];
+    for (const v of vertices) {
+      const dSq = (v.x - cx) ** 2 + (v.y - cy) ** 2;
+      if (dSq < closestDistSq) {
+        closestDistSq = dSq;
+        closestVert = v;
+      }
+    }
+    const cDist = Math.sqrt(closestDistSq);
+    if (cDist > 0) {
+      axes.push({ x: (closestVert.x - cx) / cDist, y: (closestVert.y - cy) / cDist });
+    }
+
+    for (const axis of axes) {
+      let minP = Infinity, maxP = -Infinity;
+      for (const v of vertices) {
+        const proj = v.x * axis.x + v.y * axis.y;
+        if (proj < minP) minP = proj;
+        if (proj > maxP) maxP = proj;
+      }
+      const centerProj = cx * axis.x + cy * axis.y;
+      const minC = centerProj - radius;
+      const maxC = centerProj + radius;
+
+      if (maxP < minC || maxC < minP) {
+        return null; // 분리축 존재 -> 충돌 없음
+      }
+
+      const overlap = Math.min(maxP, maxC) - Math.max(minP, minC);
+      if (overlap < minOverlap) {
+        minOverlap = overlap;
+        smallestAxis = axis;
+      }
+    }
+
+    // 다각형 중심에서 원 중심 방향으로 축 정렬
+    let polyCx = 0, polyCy = 0;
+    for (const v of vertices) { polyCx += v.x; polyCy += v.y; }
+    polyCx /= vertices.length;
+    polyCy /= vertices.length;
+
+    const dirX = cx - polyCx;
+    const dirY = cy - polyCy;
+    if (dirX * smallestAxis.x + dirY * smallestAxis.y < 0) {
+      smallestAxis = { x: -smallestAxis.x, y: -smallestAxis.y };
+    }
+
+    return {
+      nx: smallestAxis.x,
+      ny: smallestAxis.y,
+      depth: minOverlap
+    };
+  },
+
+  pointInPolygon(px, py, vertices) {
+    let inside = false;
+    for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+      const xi = vertices[i].x, yi = vertices[i].y;
+      const xj = vertices[j].x, yj = vertices[j].y;
+      const intersect = ((yi > py) !== (yj > py)) &&
+                        (px < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+};
+
+function createRectVertices(x, y, w, h) {
+  return [
+    { x: x, y: y },
+    { x: x + w, y: y },
+    { x: x + w, y: y + h },
+    { x: x, y: y + h }
+  ];
+}
+
+/**
+ * ============================================================================
+ * 2. 파괴 가능한 환경 오브젝트 & 연쇄 폭발 (Obstacle & ExplosionManager)
+ * ============================================================================
+ */
+class ExplosionManager {
+  static trigger(x, y, radius, damage, game, source = "neutral") {
+    // 시각적 폭발 이펙트 추가
+    game.effects.push({
+      type: "explosion",
+      x, y,
+      maxRadius: radius,
+      currentRadius: 10,
+      alpha: 1.0,
+      duration: 0.35,
+      timer: 0
+    });
+
+    // 1. 적 엔티티 광역 데미지
+    for (const enemy of game.enemies) {
+      if (!enemy.dead && SAT.circleVsCircle(x, y, radius, enemy.x, enemy.y, enemy.radius)) {
+        enemy.takeDamage(damage, game);
+      }
+    }
+
+    // 2. 플레이어 광역 데미지 (폭탄통 폭발 시 일정 비율 피해)
+    if (source !== "player" && SAT.circleVsCircle(x, y, radius, game.player.x, game.player.y, game.player.radius)) {
+      game.player.takeDamage(Math.round(damage * 0.4));
+    }
+
+    // 3. 다른 파괴 가능한 장애물 탐색 -> 연쇄 폭발(Chain Reaction) 트리거
+    for (const obs of game.obstacles) {
+      if (obs.isDestructible && !obs.destroyed) {
+        const center = obs.getCenter();
+        if (SAT.circleVsCircle(x, y, radius, center.x, center.y, obs.getApproxRadius())) {
+          obs.takeDamage(damage, game);
+        }
+      }
+    }
+  }
+}
+
+class PolygonObstacle {
+  constructor(vertices, color = "#383846") {
+    this.vertices = vertices;
+    this.color = color;
+    this.isDestructible = false;
+    this.destroyed = false;
+  }
+
+  getCenter() {
+    let cx = 0, cy = 0;
+    for (const v of this.vertices) { cx += v.x; cy += v.y; }
+    return { x: cx / this.vertices.length, y: cy / this.vertices.length };
+  }
+
+  getApproxRadius() {
+    const c = this.getCenter();
+    let maxR = 0;
+    for (const v of this.vertices) {
+      const d = Math.hypot(v.x - c.x, v.y - c.y);
+      if (d > maxR) maxR = d;
+    }
+    return maxR;
+  }
+
+  resolveCircleCollision(entity) {
+    if (this.destroyed) return;
+    const mtv = SAT.circleVsPolygon(entity.x, entity.y, entity.radius, this.vertices);
+    if (mtv) {
+      entity.x += mtv.nx * mtv.depth;
+      entity.y += mtv.ny * mtv.depth;
+    }
+  }
+
+  draw(ctx) {
+    if (this.destroyed) return;
+    ctx.beginPath();
+    ctx.moveTo(this.vertices[0].x, this.vertices[0].y);
+    for (let i = 1; i < this.vertices.length; i++) {
+      ctx.lineTo(this.vertices[i].x, this.vertices[i].y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = this.color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#525266";
+    ctx.stroke();
+  }
+}
+
+class DestructibleObstacle extends PolygonObstacle {
+  constructor(vertices, hp, color = "#8c5a2b", subType = "crate") {
+    super(vertices, color);
+    this.hp = hp;
+    this.maxHp = hp;
+    this.isDestructible = true;
+    this.subType = subType;
+  }
+
+  takeDamage(amount, game) {
+    if (this.destroyed) return;
+    this.hp -= amount;
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.destroyed = true;
+      this.onDestroyEffect(game);
+    }
+  }
+
+  onDestroyEffect(game) {
+    const c = this.getCenter();
+    // 파편 파티클 생성
+    for (let i = 0; i < 10; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 120;
+      game.effects.push({
+        type: "particle",
+        x: c.x, y: c.y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color: this.color,
+        size: 4 + Math.random() * 4,
+        timer: 0,
+        duration: 0.4
+      });
+    }
+    // 일반 상자 파괴 시 소량의 골드 드롭
+    if (this.subType === "crate") {
+      game.player.gold += 15;
+    }
+  }
+
+  draw(ctx) {
+    if (this.destroyed) return;
+    super.draw(ctx);
+    // 손상도 표시
+    const c = this.getCenter();
+    if (this.hp < this.maxHp) {
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.fillRect(c.x - 16, c.y - 4, 32, 6);
+      ctx.fillStyle = "#ffcc00";
+      ctx.fillRect(c.x - 15, c.y - 3, 30 * (this.hp / this.maxHp), 4);
+    }
+  }
+}
+
+class ExplosiveBarrel extends DestructibleObstacle {
+  constructor(x, y, size = 32) {
+    super(createRectVertices(x - size / 2, y - size / 2, size, size), 35, "#cc2929", "barrel");
+    this.explosionRadius = 120;
+    this.explosionDamage = 130;
+  }
+
+  onDestroyEffect(game) {
+    super.onDestroyEffect(game);
+    const c = this.getCenter();
+    // 연쇄 폭발 트리거
+    ExplosionManager.trigger(c.x, c.y, this.explosionRadius, this.explosionDamage, game, "barrel");
+  }
+
+  draw(ctx) {
+    if (this.destroyed) return;
+    super.draw(ctx);
+    const c = this.getCenter();
+    ctx.fillStyle = "#ffcc00";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("TNT", c.x, c.y);
+  }
+}
+
+/**
+ * ============================================================================
+ * 1. 몬스터 다양화: BaseEnemy 파생 클래스 및 EnemyFactory
+ * ============================================================================
+ */
+class BaseEnemy {
+  constructor(x, y, config) {
+    this.x = x;
+    this.y = y;
+    this.hp = config.hp;
+    this.maxHp = config.hp;
+    this.speed = config.speed;
+    this.radius = config.radius;
+    this.color = config.color;
+    this.damage = config.damage;
+    this.gold = config.gold;
+    this.dead = false;
+    this.hitFlash = 0;
+  }
+
+  update(dt, game) {
+    if (this.dead) return;
+    if (this.hitFlash > 0) this.hitFlash -= dt;
+
+    this.updateAI(dt, game);
+
+    // 장애물 충돌 밀어내기
+    for (const obs of game.obstacles) {
+      obs.resolveCircleCollision(this);
+    }
+
+    // 맵 경계 제한
+    this.x = Math.max(this.radius, Math.min(game.width - this.radius, this.x));
+    this.y = Math.max(this.radius, Math.min(game.height - this.radius, this.y));
+
+    // 플레이어 접촉 데미지
+    const p = game.player;
+    if (SAT.circleVsCircle(this.x, this.y, this.radius, p.x, p.y, p.radius)) {
+      p.takeDamage(this.damage);
+      const ang = Math.atan2(this.y - p.y, this.x - p.x);
+      this.x += Math.cos(ang) * 18;
+      this.y += Math.sin(ang) * 18;
+    }
+  }
+
+  updateAI(dt, game) {
+    // 하위 클래스에서 오버라이드
+  }
+
+  moveTowards(tx, ty, dt, speedMultiplier = 1) {
+    const ang = Math.atan2(ty - this.y, tx - this.x);
+    this.x += Math.cos(ang) * this.speed * speedMultiplier * dt;
+    this.y += Math.sin(ang) * this.speed * speedMultiplier * dt;
+  }
+
+  takeDamage(amount, game) {
+    if (this.dead) return;
+    this.hp -= amount;
+    this.hitFlash = 0.08;
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.dead = true;
+      game.player.gold += this.gold;
+      game.kills++;
+      this.onDeath(game);
+    }
+  }
+
+  onDeath(game) {
+    // 사망 파편 효과
+    for (let i = 0; i < 8; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 90;
+      game.effects.push({
+        type: "particle",
+        x: this.x, y: this.y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color: this.color,
+        size: 3 + Math.random() * 3,
+        timer: 0,
+        duration: 0.3
+      });
+    }
+  }
+
+  draw(ctx) {
+    if (this.dead) return;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.fillStyle = this.hitFlash > 0 ? "#ffffff" : this.color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#111";
+    ctx.stroke();
+
+    // 체력바
+    if (this.hp < this.maxHp) {
+      const bw = this.radius * 2;
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.fillRect(this.x - bw / 2, this.y - this.radius - 10, bw, 4);
+      ctx.fillStyle = "#ff4d4d";
+      ctx.fillRect(this.x - bw / 2, this.y - this.radius - 10, bw * (this.hp / this.maxHp), 4);
+    }
+  }
+}
+
+class MeleeEnemy extends BaseEnemy {
+  updateAI(dt, game) {
+    this.moveTowards(game.player.x, game.player.y, dt);
+  }
+}
+
+class RangedEnemy extends BaseEnemy {
+  constructor(x, y, config) {
+    super(x, y, config);
+    this.attackRange = config.attackRange || 300;
+    this.fireRate = config.fireRate || 1.6;
+    this.fireTimer = Math.random() * this.fireRate;
+  }
+
+  updateAI(dt, game) {
+    const p = game.player;
+    const dist = Math.hypot(p.x - this.x, p.y - this.y);
+
+    if (dist > this.attackRange) {
+      this.moveTowards(p.x, p.y, dt);
+    } else if (dist < this.attackRange * 0.65) {
+      this.moveTowards(p.x, p.y, dt, -0.7); // 너무 가까우면 후퇴
+    }
+
+    this.fireTimer -= dt;
+    if (this.fireTimer <= 0 && dist <= this.attackRange * 1.15) {
+      this.fireTimer = this.fireRate;
+      const angle = Math.atan2(p.y - this.y, p.x - this.x);
+      game.projectiles.push(new Projectile({
+        x: this.x + Math.cos(angle) * (this.radius + 4),
+        y: this.y + Math.sin(angle) * (this.radius + 4),
+        angle: angle,
+        speed: 320,
+        damage: this.damage,
+        owner: "enemy",
+        color: "#ff66b3"
+      }));
+    }
+  }
+}
+
+class SplitterEnemy extends BaseEnemy {
+  constructor(x, y, config) {
+    super(x, y, config);
+    this.spawnCount = config.spawnCount || 2;
+  }
+
+  updateAI(dt, game) {
+    this.moveTowards(game.player.x, game.player.y, dt);
+  }
+
+  onDeath(game) {
+    super.onDeath(game);
+    // 사망 시 하위 소형 몬스터 분열 소환
+    for (let i = 0; i < this.spawnCount; i++) {
+      const offsetAngle = (Math.PI * 2 * i) / this.spawnCount + Math.random() * 0.5;
+      const sx = this.x + Math.cos(offsetAngle) * 16;
+      const sy = this.y + Math.sin(offsetAngle) * 16;
+      const mini = EnemyFactory.createByType("mini_splitter", sx, sy);
+      game.enemies.push(mini);
+    }
+  }
+}
+
+class EnemyFactory {
+  static createFromPool(spawnPool, x, y) {
+    const totalWeight = spawnPool.reduce((acc, item) => acc + item.weight, 0);
+    let rand = Math.random() * totalWeight;
+    let selectedType = spawnPool[0].type;
+
+    for (const item of spawnPool) {
+      if (rand < item.weight) {
+        selectedType = item.type;
+        break;
+      }
+      rand -= item.weight;
+    }
+    return this.createByType(selectedType, x, y);
+  }
+
+  static createByType(typeKey, x, y) {
+    const cfg = GAME_DATA.enemyTypes[typeKey];
+    switch (cfg.aiType) {
+      case "ranged":
+        return new RangedEnemy(x, y, cfg);
+      case "splitter":
+        return new SplitterEnemy(x, y, cfg);
+      case "melee":
+      default:
+        return new MeleeEnemy(x, y, cfg);
+    }
+  }
+}
+
+/**
+ * ============================================================================
+ * 3. 무기 시스템 확장: Weapon 캡슐화 및 Projectile 전략
+ * ============================================================================
+ */
+class Projectile {
+  constructor(opts) {
+    this.x = opts.x;
+    this.y = opts.y;
+    this.angle = opts.angle;
+    this.speed = opts.speed;
+    this.damage = opts.damage;
+    this.owner = opts.owner || "player"; // "player" | "enemy"
+    this.radius = opts.radius || 4;
+    this.color = opts.color || "#ffe066";
+    this.pierceCount = opts.pierceCount || 0;
+    this.aoeRadius = opts.aoeRadius || 0;
+    this.homing = opts.homing || 0;
+    this.hitEntities = new Set();
+    this.dead = false;
+    this.lifeTime = 3.0;
+  }
+
+  update(dt, game) {
+    if (this.dead) return;
+    this.lifeTime -= dt;
+    if (this.lifeTime <= 0) {
+      this.destroy(game);
+      return;
+    }
+
+    // 유도(Homing) 보정 로직
+    if (this.homing > 0 && this.owner === "player") {
+      let nearest = null;
+      let minDist = 350;
+      for (const e of game.enemies) {
+        if (!e.dead) {
+          const d = Math.hypot(e.x - this.x, e.y - this.y);
+          if (d < minDist) {
+            minDist = d;
+            nearest = e;
+          }
+        }
+      }
+      if (nearest) {
+        const targetAngle = Math.atan2(nearest.y - this.y, nearest.x - this.x);
+        let diff = targetAngle - this.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        this.angle += Math.sign(diff) * Math.min(Math.abs(diff), this.homing * dt);
+      }
+    }
+
+    this.x += Math.cos(this.angle) * this.speed * dt;
+    this.y += Math.sin(this.angle) * this.speed * dt;
+
+    // 화면 밖 이탈 체크
+    if (this.x < 0 || this.x > game.width || this.y < 0 || this.y > game.height) {
+      this.dead = true;
+      return;
+    }
+
+    // 장애물 충돌 검사
+    for (const obs of game.obstacles) {
+      if (!obs.destroyed && SAT.circleVsPolygon(this.x, this.y, this.radius, obs.vertices)) {
+        if (obs.isDestructible) {
+          obs.takeDamage(this.damage, game);
+        }
+        this.destroy(game);
+        return;
+      }
+    }
+
+    // 엔티티 충돌 검사
+    if (this.owner === "player") {
+      for (const enemy of game.enemies) {
+        if (!enemy.dead && !this.hitEntities.has(enemy)) {
+          if (SAT.circleVsCircle(this.x, this.y, this.radius, enemy.x, enemy.y, enemy.radius)) {
+            this.hitEntities.add(enemy);
+            enemy.takeDamage(this.damage, game);
+
+            if (this.pierceCount > 0) {
+              this.pierceCount--;
+            } else {
+              this.destroy(game);
+              return;
+            }
+          }
+        }
+      }
+    } else if (this.owner === "enemy") {
+      const p = game.player;
+      if (SAT.circleVsCircle(this.x, this.y, this.radius, p.x, p.y, p.radius)) {
+        p.takeDamage(this.damage);
+        this.destroy(game);
+      }
+    }
+  }
+
+  destroy(game) {
+    if (this.dead) return;
+    this.dead = true;
+    // 착탄/소멸 시 광역 폭발(AoE) 처리
+    if (this.aoeRadius > 0) {
+      ExplosionManager.trigger(this.x, this.y, this.aoeRadius, this.damage, game, this.owner);
+    }
+  }
+
+  draw(ctx) {
+    if (this.dead) return;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.fill();
+  }
+}
+
+class Weapon {
+  constructor(config) {
+    this.id = config.id;
+    this.name = config.name;
+    this.fireRate = config.fireRate;
+    this.maxAmmo = config.maxAmmo;
+    this.ammo = config.maxAmmo;
+    this.reloadTime = config.reloadTime;
+    this.damage = config.damage;
+    this.speed = config.speed;
+    this.spread = config.spread;
+    this.count = config.count;
+    this.pierceCount = config.pierceCount;
+    this.aoeRadius = config.aoeRadius;
+    this.homing = config.homing;
+    this.color = config.color;
+
+    this.cooldown = 0;
+    this.isReloading = false;
+    this.reloadTimer = 0;
+  }
+
+  update(dt) {
+    if (this.cooldown > 0) this.cooldown -= dt;
+    if (this.isReloading) {
+      this.reloadTimer -= dt;
+      if (this.reloadTimer <= 0) {
+        this.isReloading = false;
+        this.ammo = this.maxAmmo;
+      }
+    }
+  }
+
+  reload() {
+    if (!this.isReloading && this.ammo < this.maxAmmo) {
+      this.isReloading = true;
+      this.reloadTimer = this.reloadTime;
+    }
+  }
+
+  fire(originX, originY, angle, game) {
+    if (this.isReloading || this.cooldown > 0) return false;
+    if (this.ammo <= 0) {
+      this.reload();
+      return false;
+    }
+
+    this.ammo--;
+    this.cooldown = this.fireRate;
+
+    for (let i = 0; i < this.count; i++) {
+      const finalAngle = angle + (Math.random() - 0.5) * this.spread;
+      game.projectiles.push(new Projectile({
+        x: originX,
+        y: originY,
+        angle: finalAngle,
+        speed: this.speed,
+        damage: this.damage,
+        owner: "player",
+        radius: this.aoeRadius > 0 ? 6 : 4,
+        color: this.color,
+        pierceCount: this.pierceCount,
+        aoeRadius: this.aoeRadius,
+        homing: this.homing
+      }));
+    }
+
+    if (this.ammo === 0) {
+      this.reload();
+    }
+    return true;
+  }
+}
+
+/**
+ * ============================================================================
+ * 4. 스테이지 연동형 상점 시스템 (ShopSystem)
+ * ============================================================================
+ */
+class ShopSystem {
+  static getAvailableItems(currentStage, playerState) {
+    return SHOP_ITEMS
+      .filter(item => item.unlockStage <= currentStage)
+      .map(item => {
+        const count = playerState.purchaseHistory[item.id] || 0;
+        const soldOut = count >= item.maxPurchases;
+        return {
+          ...item,
+          purchaseCount: count,
+          soldOut: soldOut
+        };
+      });
+  }
+
+  static purchaseItem(itemId, playerState) {
+    const item = SHOP_ITEMS.find(i => i.id === itemId);
+    if (!item) return false;
+
+    const currentCount = playerState.purchaseHistory[itemId] || 0;
+    if (currentCount >= item.maxPurchases || playerState.gold < item.cost) {
+      return false;
+    }
+
+    playerState.gold -= item.cost;
+    playerState.purchaseHistory[itemId] = currentCount + 1;
+
+    if (item.type === "weapon") {
+      const wCfg = GAME_DATA.weapons[item.id];
+      playerState.weapons.push(new Weapon(wCfg));
+      playerState.currentWeaponIndex = playerState.weapons.length - 1;
+    } else if (item.type === "upgrade") {
+      if (item.id === "max_hp_up") {
+        playerState.maxHp += 25;
+        playerState.hp = playerState.maxHp;
+      } else if (item.id === "speed_up") {
+        playerState.speed = Math.round(playerState.speed * 1.1);
+      }
+    }
+    return true;
+  }
+}
+
+/**
+ * ============================================================================
+ * 플레이어 및 메인 게임 루프 컨트롤러
+ * ============================================================================
+ */
+class Player {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.radius = 16;
+    this.hp = 100;
+    this.maxHp = 100;
+    this.speed = 230;
+    this.gold = 0;
+    this.angle = 0;
+    this.invulnTimer = 0;
+
+    this.weapons = [new Weapon(GAME_DATA.weapons.pistol)];
+    this.currentWeaponIndex = 0;
+    this.purchaseHistory = {};
+  }
+
+  get currentWeapon() {
+    return this.weapons[this.currentWeaponIndex];
+  }
+
+  takeDamage(amount) {
+    if (this.invulnTimer > 0) return;
+    this.hp = Math.max(0, this.hp - amount);
+    this.invulnTimer = 0.45;
+  }
+
+  update(dt, input, game) {
+    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+
+    let dx = 0, dy = 0;
+    if (input.keys["KeyW"] || input.keys["ArrowUp"]) dy -= 1;
+    if (input.keys["KeyS"] || input.keys["ArrowDown"]) dy += 1;
+    if (input.keys["KeyA"] || input.keys["ArrowLeft"]) dx -= 1;
+    if (input.keys["KeyD"] || input.keys["ArrowRight"]) dx += 1;
+
+    if (dx !== 0 || dy !== 0) {
+      const len = Math.hypot(dx, dy);
+      this.x += (dx / len) * this.speed * dt;
+      this.y += (dy / len) * this.speed * dt;
+    }
+
+    // 장애물 충돌 밀어내기
+    for (const obs of game.obstacles) {
+      obs.resolveCircleCollision(this);
+    }
+
+    // 화면 경계 제한
+    this.x = Math.max(this.radius, Math.min(game.width - this.radius, this.x));
+    this.y = Math.max(this.radius, Math.min(game.height - this.radius, this.y));
+
+    // 조준 각도
+    this.angle = Math.atan2(input.mouseY - this.y, input.mouseX - this.x);
+
+    // 무기 업데이트 및 발사
+    this.currentWeapon.update(dt);
+    if (input.mouseDown) {
+      const muzzleX = this.x + Math.cos(this.angle) * (this.radius + 6);
+      const muzzleY = this.y + Math.sin(this.angle) * (this.radius + 6);
+      this.currentWeapon.fire(muzzleX, muzzleY, this.angle, game);
+    }
+  }
+
+  draw(ctx) {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.angle);
+
+    // 총신
+    ctx.fillStyle = "#aaa";
+    ctx.fillRect(6, -4, 18, 8);
+
+    // 본체
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    ctx.fillStyle = (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 20) % 2 === 0) ? "#ffffff" : "#4cd964";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#111";
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
+class Game {
+  constructor() {
+    this.canvas = document.getElementById("gameCanvas");
+    this.ctx = this.canvas.getContext("2d");
+    this.width = this.canvas.width;
+    this.height = this.canvas.height;
+
+    this.state = "START"; // START, PLAYING, SHOP, GAMEOVER
+    this.stage = 1;
+    this.kills = 0;
+
+    this.input = { keys: {}, mouseX: 500, mouseY: 350, mouseDown: false };
+    this.bindEvents();
+  }
+
+  bindEvents() {
+    window.addEventListener("keydown", e => {
+      this.input.keys[e.code] = true;
+      if (this.state === "PLAYING") {
+        if (e.code === "KeyR") this.player.currentWeapon.reload();
+        if (e.code.startsWith("Digit")) {
+          const idx = parseInt(e.code.replace("Digit", ""), 10) - 1;
+          if (idx >= 0 && idx < this.player.weapons.length) {
+            this.player.currentWeaponIndex = idx;
+            this.updateWeaponBar();
+          }
+        }
+      }
+    });
+    window.addEventListener("keyup", e => { this.input.keys[e.code] = false; });
+
+    this.canvas.addEventListener("mousemove", e => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.input.mouseX = e.clientX - rect.left;
+      this.input.mouseY = e.clientY - rect.top;
+    });
+    this.canvas.addEventListener("mousedown", e => { if (e.button === 0) this.input.mouseDown = true; });
+    window.addEventListener("mouseup", e => { if (e.button === 0) this.input.mouseDown = false; });
+
+    window.addEventListener("wheel", e => {
+      if (this.state === "PLAYING" && this.player.weapons.length > 1) {
+        const dir = e.deltaY > 0 ? 1 : -1;
+        this.player.currentWeaponIndex = (this.player.currentWeaponIndex + dir + this.player.weapons.length) % this.player.weapons.length;
+        this.updateWeaponBar();
+      }
+    });
+
+    document.getElementById("btn-start").onclick = () => this.startNewGame();
+    document.getElementById("btn-restart").onclick = () => this.startNewGame();
+    document.getElementById("btn-next-stage").onclick = () => this.startNextStage();
+  }
+
+  startNewGame() {
+    this.stage = 1;
+    this.kills = 0;
+    this.player = new Player(this.width / 2, this.height / 2);
+    this.setupStage(this.stage);
+    this.setOverlay(null);
+    this.state = "PLAYING";
+    this.lastTime = performance.now();
+    requestAnimationFrame(t => this.loop(t));
+  }
+
+  startNextStage() {
+    this.stage++;
+    this.player.x = this.width / 2;
+    this.player.y = this.height / 2;
+    this.setupStage(this.stage);
+    this.setOverlay(null);
+    this.state = "PLAYING";
+  }
+
+  setupStage(stageNum) {
+    this.enemies = [];
+    this.projectiles = [];
+    this.effects = [];
+
+    // 스테이지 데이터 조회 (정의된 최대 스테이지 이후는 스케일링)
+    const stageData = GAME_DATA.stages[Math.min(stageNum - 1, GAME_DATA.stages.length - 1)];
+    this.enemiesToSpawn = stageData.totalEnemies + Math.max(0, stageNum - GAME_DATA.stages.length) * 6;
+    this.spawnInterval = Math.max(0.5, stageData.spawnInterval - (stageNum - 1) * 0.08);
+    this.spawnTimer = 0.5;
+    this.currentSpawnPool = stageData.spawnPool;
+
+    // 맵 장애물 및 파괴 가능한 오브젝트/폭탄통 배치
+    this.obstacles = [
+      // 고정 벽 (PolygonObstacle)
+      new PolygonObstacle(createRectVertices(200, 150, 110, 35)),
+      new PolygonObstacle(createRectVertices(690, 150, 110, 35)),
+      new PolygonObstacle(createRectVertices(200, 515, 110, 35)),
+      new PolygonObstacle(createRectVertices(690, 515, 110, 35)),
+
+      // 파괴 가능한 나무 상자 (DestructibleObstacle)
+      new DestructibleObstacle(createRectVertices(480, 160, 40, 40), 50),
+      new DestructibleObstacle(createRectVertices(480, 500, 40, 40), 50),
+
+      // 연쇄 폭발용 폭탄통 배치 (ExplosiveBarrel)
+      new ExplosiveBarrel(330, 330),
+      new ExplosiveBarrel(375, 350),
+      new ExplosiveBarrel(670, 330),
+      new ExplosiveBarrel(625, 350)
+    ];
+
+    this.updateWeaponBar();
+  }
+
+  spawnEnemy() {
+    // 화면 가장자리 랜덤 위치 선택
+    let x, y;
+    const edge = Math.floor(Math.random() * 4);
+    if (edge === 0) { x = Math.random() * this.width; y = 25; }
+    else if (edge === 1) { x = Math.random() * this.width; y = this.height - 25; }
+    else if (edge === 2) { x = 25; y = Math.random() * this.height; }
+    else { x = this.width - 25; y = Math.random() * this.height; }
+
+    const enemy = EnemyFactory.createFromPool(this.currentSpawnPool, x, y);
+    this.enemies.push(enemy);
+  }
+
+  update(dt) {
+    if (this.state !== "PLAYING") return;
+
+    this.player.update(dt, this.input, this);
+    if (this.player.hp <= 0) {
+      this.state = "GAMEOVER";
+      document.getElementById("gameover-stats").textContent = `도달 스테이지: ${this.stage} | 총 처치 수: ${this.kills}`;
+      this.setOverlay("gameover-overlay");
+      return;
+    }
+
+    // 적 스폰
+    if (this.enemiesToSpawn > 0) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        this.spawnTimer = this.spawnInterval;
+        this.enemiesToSpawn--;
+        this.spawnEnemy();
+      }
+    }
+
+    // 적 업데이트
+    for (const enemy of this.enemies) {
+      enemy.update(dt, this);
+    }
+    this.enemies = this.enemies.filter(e => !e.dead);
+
+    // 투사체 업데이트
+    for (const proj of this.projectiles) {
+      proj.update(dt, this);
+    }
+    this.projectiles = this.projectiles.filter(p => !p.dead);
+
+    // 이펙트 업데이트
+    for (const eff of this.effects) {
+      eff.timer += dt;
+      if (eff.type === "explosion") {
+        const progress = eff.timer / eff.duration;
+        eff.currentRadius = 10 + (eff.maxRadius - 10) * Math.min(1, progress * 1.5);
+        eff.alpha = 1 - progress;
+      } else if (eff.type === "particle") {
+        eff.x += eff.vx * dt;
+        eff.y += eff.vy * dt;
+      }
+    }
+    this.effects = this.effects.filter(ef => ef.timer < ef.duration);
+
+    // 스테이지 클리어 판정 -> 상점 오픈
+    if (this.enemiesToSpawn === 0 && this.enemies.length === 0) {
+      this.openShop();
+    }
+
+    this.updateHUD();
+  }
+
+  openShop() {
+    this.state = "SHOP";
+    this.input.mouseDown = false;
+    this.renderShop();
+    this.setOverlay("shop-overlay");
+  }
+
+  renderShop() {
+    document.getElementById("shop-gold").textContent = this.player.gold;
+    const grid = document.getElementById("shop-grid");
+    grid.innerHTML = "";
+
+    const items = ShopSystem.getAvailableItems(this.stage, this.player);
+    for (const item of items) {
+      const card = document.createElement("div");
+      card.className = "shop-card";
+
+      const canAfford = this.player.gold >= item.cost;
+      const btnText = item.soldOut ? "SOLD OUT" : `${item.cost} G 구매`;
+      const disabledAttr = (item.soldOut || !canAfford) ? "disabled" : "";
+
+      card.innerHTML = `
+        <div>
+          <h3>${item.name} <span style="font-size:11px; color:#888;">(${item.purchaseCount}/${item.maxPurchases})</span></h3>
+          <div class="desc">${item.desc}</div>
+        </div>
+        <div class="meta">
+          <span style="color:#4da6ff;">해금: Stage ${item.unlockStage}+</span>
+          <button ${disabledAttr} data-id="${item.id}">${btnText}</button>
+        </div>
+      `;
+
+      const btn = card.querySelector("button");
+      btn.onclick = () => {
+        if (ShopSystem.purchaseItem(item.id, this.player)) {
+          this.updateHUD();
+          this.updateWeaponBar();
+          this.renderShop();
+        }
+      };
+
+      grid.appendChild(card);
+    }
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    // 바닥 그리드
+    ctx.strokeStyle = "#22222c";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < this.width; x += 50) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.height); ctx.stroke();
+    }
+    for (let y = 0; y < this.height; y += 50) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.width, y); ctx.stroke();
+    }
+
+    // 장애물 렌더링
+    for (const obs of this.obstacles) {
+      obs.draw(ctx);
+    }
+
+    // 투사체 렌더링
+    for (const proj of this.projectiles) {
+      proj.draw(ctx);
+    }
+
+    // 적 렌더링
+    for (const enemy of this.enemies) {
+      enemy.draw(ctx);
+    }
+
+    // 플레이어 렌더링
+    if (this.player) {
+      this.player.draw(ctx);
+    }
+
+    // 이펙트 렌더링
+    for (const eff of this.effects) {
+      if (eff.type === "explosion") {
+        ctx.beginPath();
+        ctx.arc(eff.x, eff.y, eff.currentRadius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 110, 30, ${eff.alpha * 0.55})`;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = `rgba(255, 220, 80, ${eff.alpha})`;
+        ctx.stroke();
+      } else if (eff.type === "particle") {
+        ctx.fillStyle = eff.color;
+        ctx.fillRect(eff.x - eff.size / 2, eff.y - eff.size / 2, eff.size, eff.size);
+      }
+    }
+  }
+
+  updateHUD() {
+    const p = this.player;
+    const hpPct = Math.max(0, (p.hp / p.maxHp) * 100);
+    document.getElementById("hp-bar").style.width = `${hpPct}%`;
+    document.getElementById("hp-text").textContent = `${p.hp} / ${p.maxHp}`;
+    document.getElementById("stage-text").textContent = `STAGE ${this.stage}`;
+    document.getElementById("wave-text").textContent = `남은 적: ${this.enemiesToSpawn + this.enemies.length}`;
+    document.getElementById("gold-text").textContent = p.gold;
+
+    const w = p.currentWeapon;
+    if (w.isReloading) {
+      document.getElementById("ammo-text").textContent = `RELOADING...`;
+    } else {
+      document.getElementById("ammo-text").textContent = `${w.name}: ${w.ammo} / ${w.maxAmmo}`;
+    }
+  }
+
+  updateWeaponBar() {
+    const bar = document.getElementById("weapon-bar");
+    bar.innerHTML = "";
+    this.player.weapons.forEach((w, idx) => {
+      const div = document.createElement("div");
+      div.className = "weapon-slot" + (idx === this.player.currentWeaponIndex ? " active" : "");
+      div.textContent = `[${idx + 1}] ${w.name}`;
+      bar.appendChild(div);
+    });
+  }
+
+  setOverlay(id) {
+    ["start-overlay", "shop-overlay", "gameover-overlay"].forEach(oid => {
+      const el = document.getElementById(oid);
+      if (oid === id) el.classList.remove("hidden");
+      else el.classList.add("hidden");
+    });
+  }
+
+  loop(now) {
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    this.update(dt);
+    this.draw();
+
+    if (this.state !== "START") {
+      requestAnimationFrame(t => this.loop(t));
+    }
+  }
+}
+
+window.onload = () => {
+  new Game();
+};
+</script>
+</body>
+</html>
