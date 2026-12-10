@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>확률 보정 뽑기 시뮬레이터</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --c-common: #94a3b8;
+    --c-uncommon: #4ade80;
+    --c-rare: #60a5fa;
+    --c-epic: #c084fc;
+    --c-legend: #fbbf24;
+    --c-mythic: #f87171;
+    --c-transcend: #f472b6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .container { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.1fr; gap: 20px; }
+  @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+  header { max-width: 1200px; margin: 0 auto 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+  h1 { font-size: 1.5rem; color: var(--accent); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select, button { background: var(--panel); color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 6px; font-size: 0.9rem; cursor: pointer; transition: 0.15s; }
+  select:hover, button:hover { border-color: var(--accent); }
+  button.primary { background: #0284c7; border-color: #0284c7; font-weight: bold; }
+  button.primary:hover { background: #0369a1; }
+  button.danger { background: #991b1b; border-color: #991b1b; }
+  button.danger:hover { background: #7f1d1d; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+  .card h2 { font-size: 1.1rem; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .mode-desc { background: #0f172a; padding: 12px; border-radius: 6px; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 14px; border-left: 3px solid var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 0.8rem; color: #0f172a; }
+  .diff-plus { color: #4ade80; font-weight: bold; }
+  .diff-minus { color: #f87171; }
+  .diff-zero { color: var(--muted); }
+  .draw-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .draw-actions button { padding: 12px; font-size: 1rem; }
+  .stats-bar { display: flex; justify-content: space-between; background: #0f172a; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 0.9rem; }
+  .result-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; min-height: 130px; background: #0f172a; padding: 12px; border-radius: 8px; margin-bottom: 14px; align-content: start; }
+  .item-card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 4px; text-align: center; font-size: 0.8rem; animation: pop 0.2s ease-out; }
+  @keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .item-card .grade-name { font-weight: bold; margin-bottom: 2px; }
+  .item-card .sub-info { font-size: 0.7rem; color: var(--muted); }
+  .log-box { max-height: 180px; overflow-y: auto; background: #0f172a; padding: 10px; border-radius: 6px; font-size: 0.8rem; color: var(--muted); }
+  .log-entry { padding: 3px 0; border-bottom: 1px dashed #1e293b; }
+  .highlight-rare { color: #fbbf24; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🎲 확률 보정 뽑기 시뮬레이터</h1>
+    <div style="font-size:0.82rem; color:var(--muted);">기본 확률 합계 100% (90% ~ 0.05%) 및 실시간 보정 확률 비교</div>
+  </div>
+  <div class="controls">
+    <label for="algoSelect" style="font-size:0.88rem; color:var(--muted);">보정 방식:</label>
+    <select id="algoSelect">
+      <option value="NONE">보정 없음 (순수 독립시행)</option>
+      <option value="PRD">PRD (의사 난수 분포 / 점진적 확률 증가)</option>
+      <option value="SHUFFLE">셔플백 (Shuffle Bag / 2,000개 풀 비복원)</option>
+      <option value="PITY">천장 시스템 (Pity / 누적 횟수 확정 및 소프트 천장)</option>
+      <option value="2RN">2RN (이중 난수 평균 보정)</option>
+    </select>
+    <button class="danger" id="resetBtn">데이터 초기화</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- 좌측: 확률 테이블 -->
+  <div class="card">
+    <h2>
+      <span>📊 등급별 기본 확률 vs 실시간 보정 확률</span>
+      <span id="stateBadge" style="font-size:0.8rem; color:var(--accent); font-weight:normal;"></span>
+    </h2>
+    <div class="mode-desc" id="modeDesc"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>등급</th>
+          <th>기본 확률</th>
+          <th>현재 보정 확률</th>
+          <th>보정 증감</th>
+          <th>획득 수 (실제%)</th>
+        </tr>
+      </thead>
+      <tbody id="probTableBody"></tbody>
+      <tfoot>
+        <tr style="font-weight:bold; background:#0f172a;">
+          <td>합계</td>
+          <td>100.000%</td>
+          <td id="totalAdjProb">100.000%</td>
+          <td>-</td>
+          <td id="totalCountFooter">0회</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <!-- 우측: 뽑기 실행 및 결과 -->
+  <div class="card">
+    <h2><span>🎰 뽑기 실행</span></h2>
+    <div class="draw-actions">
+      <button class="primary" onclick="drawMultiple(1)">1회 뽑기</button>
+      <button class="primary" onclick="drawMultiple(10)">10회 연속 뽑기</button>
+      <button onclick="drawMultiple(100)">100회 고속 시뮬</button>
+    </div>
+
+    <div class="stats-bar">
+      <span>총 뽑기 횟수: <strong id="totalDraws" style="color:var(--accent);">0</strong>회</span>
+      <span>상위(에픽 이상) 미획득 스택: <strong id="failStreak" style="color:#fbbf24;">0</strong>회</span>
+    </div>
+
+    <div style="font-size:0.85rem; color:var(--muted); margin-bottom:6px;">최근 뽑기 결과 (최대 10개 표시)</div>
+    <div class="result-grid" id="resultGrid">
+      <div style="grid-column: 1/-1; text-align:center; color:var(--muted); padding-top:40px;">
+        상단 버튼을 눌러 뽑기를 시작하세요.
+      </div>
+    </div>
+
+    <div style="font-size:0.85rem; color:var(--muted); margin-bottom:6px;">희귀 등급 획득 기록 (에픽 1% 이하)</div>
+    <div class="log-box" id="logBox"></div>
+  </div>
+</div>
+
+<script>
+// 1. 등급 정의 (90%, 8%, 1%, 0.5%, 0.1% + 나머지 0.4%를 0.25%, 0.1%, 0.05%로 분할 = 총 100%)
+const TIERS = [
+  { id: 0, name: '일반 (Common)',    base: 90.0,  color: '#94a3b8', rare: false },
+  { id: 1, name: '고급 (Uncommon)',  base: 8.0,   color: '#4ade80', rare: false },
+  { id: 2, name: '희귀 (Rare)',      base: 1.0,   color: '#60a5fa', rare: true  },
+  { id: 3, name: '영웅 (Epic)',      base: 0.5,   color: '#c084fc', rare: true  },
+  { id: 4, name: '전설 (Legendary)', base: 0.25,  color: '#fbbf24', rare: true  },
+  { id: 5, name: '신화 (Mythic)',    base: 0.1,   color: '#f87171', rare: true  },
+  { id: 6, name: '초월 (Transcend)', base: 0.1,   color: '#f472b6', rare: true  },
+  { id: 7, name: '태초 (Genesis)',   base: 0.05,  color: '#38bdf8', rare: true  }
+];
+// 합계 검증: 90 + 8 + 1 + 0.5 + 0.25 + 0.1 + 0.1 + 0.05 = 100.00%
+
+const ALGO_INFO = {
+  NONE: '순수 독립시행입니다. 이전 뽑기 결과와 무관하게 매회 고정된 기본 확률로 추첨합니다.',
+  PRD: 'PRD(Pseudo-Random Distribution): 등급별 미획득 누적 횟수(N)에 비례해 기본 확률의 배수(C × N)로 당첨 확률이 점진 상승하고, 획득 시 초기화됩니다.',
+  SHUFFLE: '셔플백(Shuffle Bag): 0.05% 단위까지 정수로 반영하기 위해 총 2,000개의 고정 슬롯 풀을 생성한 뒤 비복원 추출합니다. 뽑을수록 남은 풀 비율에 따라 확률이 실시간 변동됩니다.',
+  PITY: '천장(Pity): 70회부터 희귀 이상 확률이 급격히 상승(소프트 천장)하며, 100회 도달 시 희귀 이상 등급이 100% 확정 등장합니다.',
+  '2RN': '2RN(Two Random Numbers): 난수 2개를 뽑아 평균값으로 판정합니다. 50% 이상인 일반 등급은 실제 확률이 더 높아지고, 낮은 등급은 극단적 연속 출현이 억제됩니다.'
+};
+
+let state = {};
+
+function initState() {
+  state = {
+    algo: document.getElementById('algoSelect').value,
+    totalDraws: 0,
+    counts: new Array(TIERS.length).fill(0),
+    // PRD용: 각 등급별 연속 미획득 횟수 (1부터 시작)
+    prdStreak: new Array(TIERS.length).fill(1),
+    // 천장용: 희귀(1%) 이상 미획득 스택
+    pityStreak: 0,
+    // 셔플백용: 2,000개 풀 (0.05% = 1개)
+    bag: [],
+    bagCounts: new Array(TIERS.length).fill(0),
+    recent: [],
+    logs: []
+  };
+  refillShuffleBag();
+  renderAll();
+}
+
+function refillShuffleBag() {
+  state.bag = [];
+  TIERS.forEach((t, idx) => {
+    const count = Math.round(t.base * 20); // 100% * 20 = 2000개
+    state.bagCounts[idx] = count;
+    for (let i = 0; i < count; i++) state.bag.push(idx);
+  });
+  // Fisher-Yates 셔플
+  for (let i = state.bag.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [state.bag[i], state.bag[j]] = [state.bag[j], state.bag[i]];
+  }
+}
+
+// 2RN 단일 확률 변환 근사치 (구간 [0, 1] 내 p에 대해 (R1+R2)/2 < p 일 확률)
+function calc2RNProb(p) {
+  if (p <= 0) return 0;
+  if (p >= 1) return 1;
+  if (p <= 0.5) return 2 * p * p;
+  return 1 - 2 * Math.pow(1 - p, 2);
+}
+
+// 현재 상태 기준 각 등급의 실질 보정 확률(%) 계산
+function getAdjustedProbs() {
+  const algo = state.algo;
+  let probs = TIERS.map(t => t.base);
+
+  if (algo === 'NONE') {
+    return probs;
+  }
+
+  if (algo === 'PRD') {
+    // 상위 등급(index >= 2)에 대해 스택 비례 보정 계수 적용 (PRD 상수 C 근사치로 기본확률의 0.35배씩 가산)
+    let rareSum = 0;
+    for (let i = 2; i < TIERS.length; i++) {
+      const factor = 0.35 + (state.prdStreak[i] - 1) * 0.25;
+      probs[i] = Math.min(25, TIERS[i].base * factor);
+      rareSum += probs[i];
+    }
+    const remain = Math.max(0, 100 - rareSum);
+    const commonRatio = 90 / 98;
+    probs[0] = remain * commonRatio;
+    probs[1] = remain * (1 - commonRatio);
+    return probs;
+  }
+
+  if (algo === 'SHUFFLE') {
+    const totalLeft = state.bag.length || 2000;
+    return state.bagCounts.map(c => (c / totalLeft) * 100);
+  }
+
+  if (algo === 'PITY') {
+    const streak = state.pityStreak + 1; // 이번 회차
+    if (streak >= 100) {
+      // 100회 확정 천장: 일반/고급 0%, 나머지 비율대로 100% 분배
+      const rareBaseSum = TIERS.slice(2).reduce((a, b) => a + b.base, 0); // 2.0%
+      return TIERS.map((t, i) => i < 2 ? 0 : (t.base / rareBaseSum) * 100);
+    } else if (streak >= 70) {
+      // 70~99회 소프트 천장: 회당 희귀 이상 총합 확률 +3.2%씩 증가
+      const bonusTotal = (streak - 69) * 3.2;
+      const rareBaseSum = 2.0;
+      const newRareTotal = Math.min(100, rareBaseSum + bonusTotal);
+      const remainCommon = 100 - newRareTotal;
+      return TIERS.map((t, i) => {
+        if (i === 0) return remainCommon * (90 / 98);
+        if (i === 1) return remainCommon * (8 / 98);
+        return (t.base / rareBaseSum) * newRareTotal;
+      });
+    }
+    return probs;
+  }
+
+  if (algo === '2RN') {
+    // 누적 구간 경계값에 2RN 함수를 적용하여 각 구간 실제 점유 확률 도출
+    let cum = 0;
+    let prev2RN = 0;
+    return TIERS.map(t => {
+      cum = Math.min(1, cum + t.base / 100);
+      const curr2RN = calc2RNProb(cum);
+      const segProb = (curr2RN - prev2RN) * 100;
+      prev2RN = curr2RN;
+      return segProb;
+    });
+  }
+
+  return probs;
+}
+
+function drawOnce() {
+  const probs = getAdjustedProbs();
+  let chosenIdx = 0;
+
+  if (state.algo === 'SHUFFLE') {
+    if (state.bag.length === 0) refillShuffleBag();
+    chosenIdx = state.bag.pop();
+    state.bagCounts[chosenIdx]--;
+  } else {
+    // 2RN은 실제 난수도 (R1+R2)/2 로 추출하여 테이블 확률과 정확히 일치시킴
+    const r = state.algo === '2RN'
+      ? ((Math.random() + Math.random()) / 2) * 100
+      : Math.random() * 100;
+
+    let acc = 0;
+    const targetProbs = state.algo === '2RN' ? TIERS.map(t => t.base) : probs;
+    for (let i = 0; i < targetProbs.length; i++) {
+      acc += targetProbs[i];
+      if (r <= acc || i === targetProbs.length - 1) {
+        chosenIdx = i;
+        break;
+      }
+    }
+  }
+
+  // 상태 업데이트
+  state.totalDraws++;
+  state.counts[chosenIdx]++;
+
+  // PRD 스택 갱신
+  for (let i = 0; i < TIERS.length; i++) {
+    if (i === chosenIdx) state.prdStreak[i] = 1;
+    else state.prdStreak[i]++;
+  }
+
+  // 천장 스택 갱신 (등급 index >= 2 이면 초기화)
+  if (chosenIdx >= 2) {
+    state.pityStreak = 0;
+  } else {
+    state.pityStreak++;
+  }
+
+  const tier = TIERS[chosenIdx];
+  state.recent.unshift({
+    num: state.totalDraws,
+    tier: tier,
+    usedProb: probs[chosenIdx]
+  });
+  if (state.recent.length > 10) state.recent.pop();
+
+  if (tier.rare) {
+    state.logs.unshift(`[#${state.totalDraws}회] ${tier.name} 획득! (당시 보정확률: ${probs[chosenIdx].toFixed(3)}%)`);
+    if (state.logs.length > 50) state.logs.pop();
+  }
+}
+
+function drawMultiple(n) {
+  for (let i = 0; i < n; i++) drawOnce();
+  renderAll();
+}
+
+function renderAll() {
+  const probs = getAdjustedProbs();
+  document.getElementById('modeDesc').textContent = ALGO_INFO[state.algo];
+
+  // 상단 배지 상태
+  const badgeEl = document.getElementById('stateBadge');
+  if (state.algo === 'SHUFFLE') {
+    badgeEl.textContent = `남은 백 슬롯: ${state.bag.length} / 2,000`;
+  } else if (state.algo === 'PITY') {
+    badgeEl.textContent = `천장 게이지: ${state.pityStreak} / 100`;
+  } else if (state.algo === 'PRD') {
+    badgeEl.textContent = `희귀 미획득 스택: ${state.prdStreak[2] - 1}회`;
+  } else {
+    badgeEl.textContent = '';
+  }
+
+  // 테이블 렌더링
+  const tbody = document.getElementById('probTableBody');
+  tbody.innerHTML = '';
+  let sumAdj = 0;
+
+  TIERS.forEach((t, i) => {
+    const adj = probs[i];
+    sumAdj += adj;
+    const diff = adj - t.base;
+    let diffText = '0.000%';
+    let diffClass = 'diff-zero';
+    if (diff > 0.0004) {
+      diffText = `+${diff.toFixed(3)}%`;
+      diffClass = 'diff-plus';
+    } else if (diff < -0.0004) {
+      diffText = `${diff.toFixed(3)}%`;
+      diffClass = 'diff-minus';
+    }
+
+    const actualRate = state.totalDraws > 0
+      ? ((state.counts[i] / state.totalDraws) * 100).toFixed(2) + '%'
+      : '0.00%';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="badge" style="background:${t.color};">${t.name}</span></td>
+      <td>${t.base.toFixed(3)}%</td>
+      <td style="font-weight:bold; color:#fff;">${adj.toFixed(3)}%</td>
+      <td class="${diffClass}">${diffText}</td>
+      <td>${state.counts[i]}회 <span style="color:var(--muted); font-size:0.78rem;">(${actualRate})</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('totalAdjProb').textContent = `${sumAdj.toFixed(3)}%`;
+  document.getElementById('totalDraws').textContent = state.totalDraws.toLocaleString();
+  document.getElementById('totalCountFooter').textContent = `${state.totalDraws.toLocaleString()}회`;
+  document.getElementById('failStreak').textContent = state.pityStreak;
+
+  // 최근 뽑기 결과 카드
+  const grid = document.getElementById('resultGrid');
+  if (state.recent.length > 0) {
+    grid.innerHTML = state.recent.map(item => `
+      <div class="item-card" style="border-color:${item.tier.color};">
+        <div class="sub-info">#${item.num}회</div>
+        <div class="grade-name" style="color:${item.tier.color};">${item.tier.name.split(' ')[0]}</div>
+        <div class="sub-info">${item.usedProb.toFixed(2)}%</div>
+      </div>
+    `).join('');
+  } else {
+    grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; color:var(--muted); padding-top:40px;">상단 버튼을 눌러 뽑기를 시작하세요.</div>';
+  }
+
+  // 로그
+  const logBox = document.getElementById('logBox');
+  logBox.innerHTML = state.logs.length > 0
+    ? state.logs.map(l => `<div class="log-entry highlight-rare">${l}</div>`).join('')
+    : '<div style="color:var(--muted);">아직 희귀(1% 이하) 등급 획득 기록이 없습니다.</div>';
+}
+
+document.getElementById('algoSelect').addEventListener('change', (e) => {
+  state.algo = e.target.value;
+  if (state.algo === 'SHUFFLE' && state.bag.length === 0) refillShuffleBag();
+  renderAll();
+});
+
+document.getElementById('resetBtn').addEventListener('click', initState);
+
+// 초기 실행
+initState();
+</script>
+</body>
+</html>

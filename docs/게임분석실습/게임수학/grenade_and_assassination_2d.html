@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>2D 수류탄 투척 & 벡터 내적 암살 시스템</title>
+<style>
+  body {
+    margin: 0;
+    background: #1a1d24;
+    color: #fff;
+    font-family: 'Malgun Gothic', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  canvas {
+    background: #2b313c;
+    border: 2px solid #4a5568;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    cursor: crosshair;
+  }
+  .ui {
+    margin-bottom: 12px;
+    text-align: center;
+  }
+  .ui h2 {
+    margin: 0 0 6px 0;
+    font-size: 20px;
+  }
+  .ui p {
+    margin: 0;
+    font-size: 14px;
+    color: #cbd5e0;
+  }
+  .highlight {
+    color: #f6e05e;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<div class="ui">
+  <h2>2.5D 수류탄 투척 & 벡터 내적(Dot Product) 암살 데모</h2>
+  <p><b>WASD</b>: 이동 &nbsp;|&nbsp; <b>마우스 클릭(홀드)</b>: 수류탄 투척 &nbsp;|&nbsp; <span class="highlight">E키 / 우클릭</span>: 적 등 뒤(60° 이내)에서 암살 &nbsp;|&nbsp; <b>R키</b>: 적 리스폰</p>
+</div>
+<canvas id="gameCanvas" width="900" height="550"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyE') tryAssassinate();
+  if (e.code === 'KeyR') spawnEnemies();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+// 우클릭 암살 지원
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  tryAssassinate();
+});
+
+const player = {
+  x: 450,
+  y: 420,
+  radius: 16,
+  speed: 220,
+  assassinateRange: 65,
+  slashTimer: 0
+};
+
+let mouse = { x: 450, y: 275, isDown: false, charge: 0 };
+const maxCharge = 1.0;
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - rect.left;
+  mouse.y = e.clientY - rect.top;
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button === 0) {
+    mouse.isDown = true;
+    mouse.charge = 0.2;
+  }
+});
+
+window.addEventListener('mouseup', e => {
+  if (e.button === 0 && mouse.isDown) {
+    throwGrenade();
+    mouse.isDown = false;
+    mouse.charge = 0;
+  }
+});
+
+const grenades = [];
+const explosions = [];
+const floatingTexts = [];
+let enemies = [];
+
+// 60도 기준 내적 임계값:
+// 적의 정면 벡터(F)와 [적 -> 플레이어] 벡터(D)의 내적(F · D)이 cos(120°) = -0.5 이하이면
+// 적의 정반대(후방) 벡터(-F) 기준 60도 이내(후방 부채꼴)에 플레이어가 위치함.
+const BACKSTAB_ANGLE_DEG = 60;
+const COS_60 = Math.cos(BACKSTAB_ANGLE_DEG * Math.PI / 180); // 0.5
+
+function spawnEnemies() {
+  enemies = [
+    {
+      id: 1, x: 250, y: 180, radius: 16,
+      angle: 0, rotSpeed: 0.6, // 제자리에서 천천히 회전하는 경계병
+      patrolType: 'rotate',
+      alive: true, hp: 100, canBeAssassinated: false
+    },
+    {
+      id: 2, x: 650, y: 160, radius: 16,
+      angle: Math.PI, // 왼쪽을 보고 고정된 경계병
+      patrolType: 'static',
+      alive: true, hp: 100, canBeAssassinated: false
+    },
+    {
+      id: 3, x: 450, y: 220, radius: 16,
+      angle: 0, speed: 90,
+      patrolType: 'patrol', minX: 320, maxX: 580, dir: 1, // 좌우 순찰병
+      alive: true, hp: 100, canBeAssassinated: false
+    }
+  ];
+}
+spawnEnemies();
+
+function addFloatingText(x, y, text, color) {
+  floatingTexts.push({ x, y, text, color, alpha: 1.0, vy: -35 });
+}
+
+// 벡터의 내적을 이용한 후방 60도 판정 함수
+function checkBackstabCondition(enemy, px, py) {
+  const dx = px - enemy.x;
+  const dy = py - enemy.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist === 0) return false;
+
+  // 1) 적 -> 플레이어 단위 벡터 (ToPlayer)
+  const toPlayerX = dx / dist;
+  const toPlayerY = dy / dist;
+
+  // 2) 적의 등(후방) 방향 단위 벡터 (EnemyBack = -EnemyForward)
+  const backX = -Math.cos(enemy.angle);
+  const backY = -Math.sin(enemy.angle);
+
+  // 3) 두 단위 벡터의 내적 (Dot Product) = cos(theta)
+  const dot = backX * toPlayerX + backY * toPlayerY;
+
+  // 등 뒤 정중앙(0도)일 때 dot = 1.0, 좌우 60도 경계일 때 dot = cos(60°) = 0.5
+  return dot >= COS_60;
+}
+
+function tryAssassinate() {
+  player.slashTimer = 0.25;
+  let assassinated = false;
+
+  for (const enemy of enemies) {
+    if (!enemy.alive) continue;
+    const dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+
+    if (dist <= player.assassinateRange) {
+      if (checkBackstabCondition(enemy, player.x, player.y)) {
+        // 암살 성공!
+        enemy.alive = false;
+        enemy.hp = 0;
+        assassinated = true;
+        addFloatingText(enemy.x, enemy.y - 25, "암살 성공! (즉사)", "#f6e05e");
+        createExplosion(enemy.x, enemy.y, 35, '#fc8181');
+      } else {
+        // 정면/측면에서 공격 시도 시 발각
+        addFloatingText(enemy.x, enemy.y - 25, "정면 발각! (암살 실패)", "#fc8181");
+        enemy.angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+      }
+    }
+  }
+}
+
+function throwGrenade() {
+  const dx = mouse.x - player.x;
+  const dy = mouse.y - player.y;
+  const angle = Math.atan2(dy, dx);
+
+  const power = Math.min(mouse.charge, maxCharge);
+  const horizontalSpeed = 180 + power * 420;
+  const verticalVelocity = 260 + power * 240;
+
+  grenades.push({
+    x: player.x,
+    y: player.y,
+    z: 18,
+    vx: Math.cos(angle) * horizontalSpeed,
+    vy: Math.sin(angle) * horizontalSpeed,
+    vz: verticalVelocity,
+    gravity: 980,
+    bounces: 0,
+    maxBounces: 2,
+    fuse: 2.0,
+    rotation: 0,
+    rotSpeed: (Math.random() > 0.5 ? 1 : -1) * 10
+  });
+}
+
+function createExplosion(x, y, maxRadius = 95, coreColor = '#fffaf0') {
+  explosions.push({
+    x, y,
+    radius: 10,
+    maxRadius,
+    coreColor,
+    alpha: 1.0
+  });
+
+  // 수류탄 폭발 범위 데미지
+  if (maxRadius >= 90) {
+    for (const enemy of enemies) {
+      if (!enemy.alive) continue;
+      const dist = Math.hypot(enemy.x - x, enemy.y - y);
+      if (dist <= maxRadius) {
+        enemy.alive = false;
+        addFloatingText(enemy.x, enemy.y - 25, "폭발 처치!", "#f6ad55");
+      }
+    }
+  }
+}
+
+let lastTime = performance.now();
+
+function update(dt) {
+  // 플레이어 이동
+  let moveX = 0, moveY = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+  if (moveX !== 0 || moveY !== 0) {
+    const len = Math.hypot(moveX, moveY);
+    player.x += (moveX / len) * player.speed * dt;
+    player.y += (moveY / len) * player.speed * dt;
+  }
+
+  player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+  player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+
+  if (player.slashTimer > 0) player.slashTimer -= dt;
+
+  // 차징 게이지 증가
+  if (mouse.isDown) {
+    mouse.charge = Math.min(maxCharge, mouse.charge + dt * 1.3);
+  }
+
+  // 적 AI 및 암살 가능 여부 실시간 계산
+  for (const enemy of enemies) {
+    if (!enemy.alive) continue;
+
+    if (enemy.patrolType === 'rotate') {
+      enemy.angle += enemy.rotSpeed * dt;
+    } else if (enemy.patrolType === 'patrol') {
+      enemy.x += enemy.speed * enemy.dir * dt;
+      enemy.angle = enemy.dir > 0 ? 0 : Math.PI;
+      if (enemy.x >= enemy.maxX) { enemy.x = enemy.maxX; enemy.dir = -1; }
+      if (enemy.x <= enemy.minX) { enemy.x = enemy.minX; enemy.dir = 1; }
+    }
+
+    const dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+    enemy.canBeAssassinated = (dist <= player.assassinateRange) && checkBackstabCondition(enemy, player.x, player.y);
+  }
+
+  // 수류탄 업데이트
+  for (let i = grenades.length - 1; i >= 0; i--) {
+    const g = grenades[i];
+    g.fuse -= dt;
+
+    g.x += g.vx * dt;
+    g.y += g.vy * dt;
+    g.z += g.vz * dt;
+    g.vz -= g.gravity * dt;
+
+    if (g.x < 10 || g.x > canvas.width - 10) {
+      g.vx *= -0.7;
+      g.x = Math.max(10, Math.min(canvas.width - 10, g.x));
+    }
+    if (g.y < 10 || g.y > canvas.height - 10) {
+      g.vy *= -0.7;
+      g.y = Math.max(10, Math.min(canvas.height - 10, g.y));
+    }
+
+    if (g.z > 0) g.rotation += g.rotSpeed * dt;
+
+    if (g.z <= 0) {
+      g.z = 0;
+      if (Math.abs(g.vz) > 60 && g.bounces < g.maxBounces) {
+        g.vz = -g.vz * 0.52;
+        g.vx *= 0.65;
+        g.vy *= 0.65;
+        g.rotSpeed *= 0.6;
+        g.bounces++;
+      } else {
+        g.vz = 0;
+        g.vx *= Math.pow(0.05, dt);
+        g.vy *= Math.pow(0.05, dt);
+        g.rotation += (Math.hypot(g.vx, g.vy) * 0.05) * dt;
+      }
+    }
+
+    if (g.fuse <= 0) {
+      createExplosion(g.x, g.y);
+      grenades.splice(i, 1);
+    }
+  }
+
+  // 폭발 이펙트 업데이트
+  for (let i = explosions.length - 1; i >= 0; i--) {
+    const ex = explosions[i];
+    ex.radius += (ex.maxRadius - ex.radius) * 12 * dt;
+    ex.alpha -= dt * 2.2;
+    if (ex.alpha <= 0) explosions.splice(i, 1);
+  }
+
+  // 플로팅 텍스트 업데이트
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y += ft.vy * dt;
+    ft.alpha -= dt * 1.1;
+    if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+  }
+}
+
+function drawGrid() {
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.lineWidth = 1;
+  const step = 50;
+  for (let x = 0; x < canvas.width; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += step) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawGrid();
+
+  // 적 렌더링 (시야각 및 후방 60도 암살 구역 시각화)
+  for (const enemy of enemies) {
+    if (!enemy.alive) continue;
+
+    const backAngle = enemy.angle + Math.PI;
+    const rad60 = BACKSTAB_ANGLE_DEG * Math.PI / 180;
+
+    // 1) 후방 암살 가능 부채꼴 (등 뒤 좌우 60도 = 총 120도)
+    ctx.fillStyle = enemy.canBeAssassinated
+      ? 'rgba(246, 224, 94, 0.35)'
+      : 'rgba(72, 187, 120, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, enemy.y);
+    ctx.arc(enemy.x, enemy.y, player.assassinateRange, backAngle - rad60, backAngle + rad60);
+    ctx.closePath();
+    ctx.fill();
+
+    // 암살 구역 경계선
+    ctx.strokeStyle = enemy.canBeAssassinated ? '#f6e05e' : 'rgba(72, 187, 120, 0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 2) 적 정면 시선 방향 화살표/시야 표시
+    ctx.fillStyle = 'rgba(245, 101, 101, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, enemy.y);
+    ctx.arc(enemy.x, enemy.y, 85, enemy.angle - 0.45, enemy.angle + 0.45);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3) 적 그림자 및 본체
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(enemy.x, enemy.y + 12, 15, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f56565';
+    ctx.beginPath();
+    ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#742a2a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 적 정면 방향 표시선
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, enemy.y);
+    ctx.lineTo(enemy.x + Math.cos(enemy.angle) * 20, enemy.y + Math.sin(enemy.angle) * 20);
+    ctx.stroke();
+
+    // 암살 가능 상태일 때 머리 위 표시
+    if (enemy.canBeAssassinated) {
+      ctx.fillStyle = '#f6e05e';
+      ctx.font = 'bold 13px Malgun Gothic';
+      ctx.textAlign = 'center';
+      ctx.fillText('[E / 우클릭] 암살!', enemy.x, enemy.y - 26);
+    }
+  }
+
+  // 예상 수류탄 궤적 미리보기
+  if (mouse.isDown) {
+    const dx = mouse.x - player.x;
+    const dy = mouse.y - player.y;
+    const angle = Math.atan2(dy, dx);
+    const power = Math.min(mouse.charge, maxCharge);
+    const hSpeed = 180 + power * 420;
+    const vVel = 260 + power * 240;
+    const gravity = 980;
+
+    ctx.fillStyle = 'rgba(255, 235, 59, 0.45)';
+    for (let t = 0.05; t < 0.85; t += 0.06) {
+      const px = player.x + Math.cos(angle) * hSpeed * t;
+      const py = player.y + Math.sin(angle) * hSpeed * t;
+      const pz = 18 + vVel * t - 0.5 * gravity * t * t;
+      if (pz < 0) break;
+      ctx.beginPath();
+      ctx.arc(px, py - pz, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 플레이어 그림자 및 본체
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(player.x, player.y + 12, 15, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#4fd1c5';
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#234e52';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 근접 암살 모션 링
+  if (player.slashTimer > 0) {
+    ctx.strokeStyle = `rgba(246, 224, 94, ${player.slashTimer * 4})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.assassinateRange * 0.8, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 플레이어 차징 게이지
+  if (mouse.isDown) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(player.x - 20, player.y - 30, 40, 6);
+    ctx.fillStyle = '#f6e05e';
+    ctx.fillRect(player.x - 20, player.y - 30, 40 * (mouse.charge / maxCharge), 6);
+  }
+
+  // 수류탄 렌더링
+  for (const g of grenades) {
+    const heightRatio = Math.min(g.z / 180, 1);
+    const shadowScale = 1 - heightRatio * 0.55;
+    const shadowAlpha = 0.45 - heightRatio * 0.3;
+
+    ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha})`;
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, 9 * shadowScale, 4.5 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const renderY = g.y - g.z;
+    const scale = 1 + heightRatio * 0.45;
+
+    ctx.save();
+    ctx.translate(g.x, renderY);
+    ctx.rotate(g.rotation);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#48bb78';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 6, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1c4532';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = (g.fuse < 0.6 && Math.floor(g.fuse * 15) % 2 === 0) ? '#fc8181' : '#ecc94b';
+    ctx.fillRect(-2.5, -10, 5, 3);
+
+    ctx.restore();
+  }
+
+  // 폭발 이펙트
+  for (const ex of explosions) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, ex.alpha);
+    const grad = ctx.createRadialGradient(ex.x, ex.y, 5, ex.x, ex.y, ex.radius);
+    grad.addColorStop(0, ex.coreColor);
+    grad.addColorStop(0.4, '#f6ad55');
+    grad.addColorStop(0.8, '#e53e3e');
+    grad.addColorStop(1, 'rgba(229, 62, 62, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(ex.x, ex.y, ex.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 플로팅 텍스트 렌더링
+  for (const ft of floatingTexts) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, ft.alpha);
+    ctx.fillStyle = ft.color;
+    ctx.font = 'bold 15px Malgun Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  }
+}
+
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

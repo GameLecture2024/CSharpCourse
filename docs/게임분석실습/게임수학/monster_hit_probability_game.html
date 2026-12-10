@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>보정 확률 몬스터 타격 게임</title>
+  <style>
+    :root {
+      --bg: #12151e;
+      --card: #1c2130;
+      --accent: #4f8cff;
+      --hit: #2ecc71;
+      --miss: #e74c3c;
+      --text: #f1f5f9;
+      --sub: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      background: var(--card);
+      width: 100%;
+      max-width: 480px;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+      text-align: center;
+    }
+    h1 { font-size: 1.4rem; margin: 0 0 16px; }
+    
+    /* 설정 및 모드 토글 */
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #141824;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+    .mode-btn {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .mode-on { background: var(--hit); color: #0b1911; }
+    .mode-off { background: var(--miss); color: #fff; }
+
+    /* 기본 확률 조절 */
+    .rate-select {
+      background: #262d40;
+      color: var(--text);
+      border: 1px solid #38415c;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    /* 몬스터 영역 */
+    .monster-box {
+      position: relative;
+      height: 150px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: #141824;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .monster {
+      font-size: 4.5rem;
+      transition: transform 0.1s;
+      user-select: none;
+    }
+    .shake { animation: shake 0.3s; }
+    .dodge { animation: dodge 0.3s; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-10px) rotate(-5deg); }
+      75% { transform: translateX(10px) rotate(5deg); }
+    }
+    @keyframes dodge {
+      0%, 100% { transform: translateY(0); opacity: 1; }
+      50% { transform: translateY(-15px); opacity: 0.4; }
+    }
+    .floating-text {
+      position: absolute;
+      font-weight: 900;
+      font-size: 1.3rem;
+      animation: floatUp 0.7s ease-out forwards;
+      pointer-events: none;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-40px); }
+    }
+
+    /* 확률 표시 패널 */
+    .prob-panel {
+      background: #23293b;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .prob-main {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 4px 0;
+    }
+    .prob-detail {
+      font-size: 0.85rem;
+      color: var(--sub);
+    }
+    .bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #12151e;
+      border-radius: 5px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    /* 공격 버튼 */
+    .attack-btn {
+      width: 100%;
+      padding: 16px;
+      font-size: 1.15rem;
+      font-weight: bold;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.05s, background 0.2s;
+    }
+    .attack-btn:active { transform: scale(0.98); }
+    .attack-btn:hover { background: #3b76e8; }
+
+    /* 통계 및 로그 */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 16px;
+      font-size: 0.85rem;
+      background: #141824;
+      padding: 10px;
+      border-radius: 8px;
+    }
+    .log-box {
+      margin-top: 14px;
+      height: 110px;
+      overflow-y: auto;
+      background: #10131b;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: left;
+      font-size: 0.8rem;
+      color: var(--sub);
+    }
+    .log-hit { color: var(--hit); }
+    .log-miss { color: var(--miss); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>⚔️ 명중 확률 보정 시뮬레이터</h1>
+
+  <div class="controls">
+    <div>
+      <label style="font-size: 0.85rem; color: var(--sub);">기본 명중률: </label>
+      <select id="baseRateSelect" class="rate-select" onchange="changeBaseRate()">
+        <option value="95" selected>95% (고명중)</option>
+        <option value="70">70% (보통)</option>
+        <option value="50">50% (반반)</option>
+      </select>
+    </div>
+    <button id="modeBtn" class="mode-btn mode-on" onclick="toggleMode()">보정 ON</button>
+  </div>
+
+  <div class="monster-box" id="monsterBox">
+    <div class="monster" id="monster">👾</div>
+  </div>
+
+  <div class="prob-panel">
+    <div style="font-size: 0.9rem; color: var(--sub);">다음 공격 실제 명중 확률</div>
+    <div class="prob-main" id="currentProbText">95.0%</div>
+    <div class="prob-detail" id="probFormulaText">기본 95% + 보정 0% (연속 실패: 0회)</div>
+    <div class="bar-bg">
+      <div class="bar-fill" id="probBar" style="width: 95%;"></div>
+    </div>
+  </div>
+
+  <button class="attack-btn" onclick="attack()">몬스터 공격하기!</button>
+
+  <div class="stats">
+    <div>총 시도: <strong id="totalCount">0</strong></div>
+    <div>성공: <strong id="hitCount" style="color:var(--hit)">0</strong></div>
+    <div>실패: <strong id="missCount" style="color:var(--miss)">0</strong></div>
+  </div>
+
+  <div class="log-box" id="logBox"></div>
+</div>
+
+<script>
+  let baseProb = 95;          // 기본 명중률 (%)
+  let isCorrectionOn = true;  // 보정 활성화 여부
+  let failStreak = 0;         // 연속 실패 횟수
+  
+  let totalAttempts = 0;
+  let hits = 0;
+  let misses = 0;
+
+  // 보정 증가량 계산 (실패할 때마다 남은 확률의 절반씩, 또는 최소 +2.5% 이상 보정)
+  function getBonusProb() {
+    if (!isCorrectionOn || failStreak === 0) return 0;
+    const step = Math.max(2.5, (100 - baseProb) * 0.5);
+    return Math.min(100 - baseProb, failStreak * step);
+  }
+
+  function getActualProb() {
+    return Math.min(100, baseProb + getBonusProb());
+  }
+
+  function updateUI() {
+    const bonus = getBonusProb();
+    const actual = getActualProb();
+
+    document.getElementById('currentProbText').innerText = actual.toFixed(1) + '%';
+    document.getElementById('probBar').style.width = actual + '%';
+    
+    if (isCorrectionOn) {
+      document.getElementById('probFormulaText').innerText = 
+        `기본 ${baseProb}% + 보정 ${bonus.toFixed(1)}% (연속 실패: ${failStreak}회)`;
+    } else {
+      document.getElementById('probFormulaText').innerText = 
+        `노보정 모드 고정 ${baseProb}% (연속 실패: ${failStreak}회)`;
+    }
+
+    document.getElementById('totalCount').innerText = totalAttempts;
+    document.getElementById('hitCount').innerText = hits;
+    document.getElementById('missCount').innerText = misses;
+  }
+
+  function toggleMode() {
+    isCorrectionOn = !isCorrectionOn;
+    const btn = document.getElementById('modeBtn');
+    if (isCorrectionOn) {
+      btn.innerText = '보정 ON';
+      btn.className = 'mode-btn mode-on';
+    } else {
+      btn.innerText = '노보정 (OFF)';
+      btn.className = 'mode-btn mode-off';
+    }
+    updateUI();
+  }
+
+  function changeBaseRate() {
+    baseProb = Number(document.getElementById('baseRateSelect').value);
+    failStreak = 0;
+    updateUI();
+  }
+
+  function showFloatingText(text, color) {
+    const box = document.getElementById('monsterBox');
+    const el = document.createElement('div');
+    el.className = 'floating-text';
+    el.innerText = text;
+    el.style.color = color;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 700);
+  }
+
+  function attack() {
+    const actualProb = getActualProb();
+    const roll = Math.random() * 100;
+    const isHit = roll < actualProb;
+
+    totalAttempts++;
+    const monster = document.getElementById('monster');
+    monster.classList.remove('shake', 'dodge');
+    void monster.offsetWidth; // 리플로우 트리거
+
+    const logBox = document.getElementById('logBox');
+    const logItem = document.createElement('div');
+
+    if (isHit) {
+      hits++;
+      monster.classList.add('shake');
+      showFloatingText('HIT! 💥', '#2ecc71');
+      logItem.className = 'log-hit';
+      logItem.innerText = `[#${totalAttempts}] 명중! (적용확률: ${actualProb.toFixed(1)}% / 난수: ${roll.toFixed(1)})`;
+      failStreak = 0; // 명중 시 보정 초기화
+    } else {
+      misses++;
+      failStreak++;
+      monster.classList.add('dodge');
+      showFloatingText('MISS 💨', '#e74c3c');
+      logItem.className = 'log-miss';
+      logItem.innerText = `[#${totalAttempts}] 빗나감! (적용확률: ${actualProb.toFixed(1)}% / 난수: ${roll.toFixed(1)})`;
+    }
+
+    logBox.prepend(logItem);
+    updateUI();
+  }
+
+  updateUI();
+</script>
+
+</body>
+</html>

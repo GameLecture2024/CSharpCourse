@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>2D Vector Cross-Product Racing</title>
+<style>
+  body {
+    margin: 0;
+    background: #1a1a2e;
+    color: #fff;
+    font-family: 'Malgun Gothic', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  canvas {
+    background: #2b2d42;
+    border: 4px solid #8d99ae;
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .ui {
+    margin-bottom: 10px;
+    display: flex;
+    gap: 30px;
+    font-size: 16px;
+    background: #16213e;
+    padding: 10px 25px;
+    border-radius: 8px;
+  }
+  .highlight { color: #fca311; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="ui">
+  <div>조작: <span class="highlight">방향키(↑↓←→)</span> / 드리프트: <span class="highlight">Space</span></div>
+  <div id="lapInfo">랩(Lap): 0 / 3</div>
+  <div id="statusInfo">순위: -</div>
+</div>
+<canvas id="gameCanvas" width="900" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// 2D 벡터 연산 유틸리티
+const Vec2 = {
+  add: (a, b) => ({ x: a.x + b.x, y: a.y + b.y }),
+  sub: (a, b) => ({ x: a.x - b.x, y: a.y - b.y }),
+  mul: (a, s) => ({ x: a.x * s, y: a.y * s }),
+  dot: (a, b) => a.x * b.x + a.y * b.y,
+  // 2D 외적 (스칼라 반환: 양수면 오른쪽/시계방향, 음수면 왼쪽/반시계방향)
+  cross: (a, b) => a.x * b.y - a.y * b.x,
+  len: (a) => Math.hypot(a.x, a.y),
+  norm: (a) => {
+    const l = Math.hypot(a.x, a.y);
+    return l === 0 ? { x: 0, y: 0 } : { x: a.x / l, y: a.y / l };
+  }
+};
+
+// 트랙 웨이포인트 (시계방향 루프)
+const waypoints = [
+  { x: 450, y: 100 }, // 시작/결승선 부근
+  { x: 750, y: 100 },
+  { x: 800, y: 250 },
+  { x: 750, y: 500 },
+  { x: 500, y: 500 },
+  { x: 450, y: 350 }, // 헤어핀 코너
+  { x: 350, y: 500 },
+  { x: 150, y: 500 },
+  { x: 100, y: 250 },
+  { x: 150, y: 100 }
+];
+
+const TRACK_WIDTH = 95;
+const TOTAL_LAPS = 3;
+let gameOver = false;
+
+// 키 입력 상태
+const keys = {};
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+class Car {
+  constructor(name, color, startX, startY, isPlayer = false, speedFactor = 1.0) {
+    this.name = name;
+    this.color = color;
+    this.pos = { x: startX, y: startY };
+    this.vel = { x: 0, y: 0 };
+    this.angle = 0; // 라디안 (0 = 오른쪽)
+    this.isPlayer = isPlayer;
+    this.speedFactor = speedFactor;
+
+    this.waypointIdx = 1;
+    this.lap = 0;
+    this.finished = false;
+    this.finishTime = 0;
+    this.skidMarks = []; // 드리프트 자국 저장
+  }
+
+  getForward() {
+    return { x: Math.cos(this.angle), y: Math.sin(this.angle) };
+  }
+
+  getRight() {
+    return { x: -Math.sin(this.angle), y: Math.cos(this.angle) };
+  }
+
+  update() {
+    if (this.finished) {
+      this.vel = Vec2.mul(this.vel, 0.95);
+      this.pos = Vec2.add(this.pos, this.vel);
+      return;
+    }
+
+    let throttle = 0;
+    let steer = 0;
+    let isDrifting = false;
+
+    const forward = this.getForward();
+    const right = this.getRight();
+
+    if (this.isPlayer) {
+      if (keys['ArrowUp']) throttle = 0.28;
+      if (keys['ArrowDown']) throttle = -0.15;
+      if (keys['ArrowLeft']) steer = -1;
+      if (keys['ArrowRight']) steer = 1;
+      if (keys['Space']) isDrifting = true;
+    } else {
+      // AI 조향 로직 (외적 활용)
+      const target = waypoints[this.waypointIdx];
+      const toTarget = Vec2.norm(Vec2.sub(target, this.pos));
+      
+      // 핵심 1: 차량 정면 벡터와 목표 방향 벡터의 외적 계산
+      const crossVal = Vec2.cross(forward, toTarget);
+      
+      // 외적 값의 부호와 크기에 따라 조향각 결정
+      steer = Math.max(-1, Math.min(1, crossVal * 3.5));
+      
+      // 급커브(외적 절댓값이 클 때)에서는 감속 및 자동 드리프트
+      if (Math.abs(crossVal) > 0.45) {
+        throttle = 0.20 * this.speedFactor;
+        isDrifting = true;
+      } else {
+        throttle = 0.275 * this.speedFactor;
+      }
+    }
+
+    // 속도가 일정 이상일 때만 회전 가능
+    const speed = Vec2.len(this.vel);
+    if (speed > 0.3) {
+      const turnRate = isDrifting ? 0.068 : 0.05;
+      const reverseDir = Vec2.dot(this.vel, forward) < 0 ? -1 : 1;
+      this.angle += steer * turnRate * reverseDir;
+    }
+
+    // 전진 가속 적용
+    this.vel = Vec2.add(this.vel, Vec2.mul(forward, throttle));
+
+    // 핵심 2: 외적을 이용한 횡방향 속도(미끄러짐) 계산 및 드리프트 물리
+    // forward × vel 의 크기는 차량 진행 방향과 수직인(옆으로 미끄러지는) 속도 성분과 같음
+    const lateralSpeed = Vec2.cross(forward, this.vel);
+    
+    // 드리프트 중이면 횡방향 마찰(그립)을 줄여 차체가 미끄러지게 함
+    const grip = isDrifting ? 0.06 : 0.22;
+    const lateralFriction = Vec2.mul(right, -lateralSpeed * grip);
+    this.vel = Vec2.add(this.vel, lateralFriction);
+
+    // 공기 저항 및 기본 마찰
+    this.vel = Vec2.mul(this.vel, 0.965);
+    this.pos = Vec2.add(this.pos, this.vel);
+
+    // 드리프트 자국(스키드마크) 생성: 횡방향 미끄러짐(외적 절댓값)이 클 때 기록
+    if (Math.abs(lateralSpeed) > 1.8) {
+      this.skidMarks.push({ x: this.pos.x, y: this.pos.y, alpha: 0.5 });
+      if (this.skidMarks.length > 60) this.skidMarks.shift();
+    }
+
+    // 웨이포인트 통과 및 랩 체크
+    const distToWp = Vec2.len(Vec2.sub(waypoints[this.waypointIdx], this.pos));
+    if (distToWp < 75) {
+      if (this.waypointIdx === 0) {
+        this.lap++;
+        if (this.lap >= TOTAL_LAPS) {
+          this.finished = true;
+          this.finishTime = performance.now();
+        }
+      }
+      this.waypointIdx = (this.waypointIdx + 1) % waypoints.length;
+    }
+  }
+
+  draw() {
+    // 스키드마크 그리기
+    for (let i = 0; i < this.skidMarks.length; i++) {
+      const m = this.skidMarks[i];
+      ctx.fillStyle = `rgba(15, 15, 20, ${m.alpha})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      m.alpha *= 0.98;
+    }
+
+    // 차량 본체 그리기
+    ctx.save();
+    ctx.translate(this.pos.x, this.pos.y);
+    ctx.rotate(this.angle);
+
+    // 차체
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.roundRect(-16, -9, 32, 18, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 앞유리 (진행 방향 표시)
+    ctx.fillStyle = '#111';
+    ctx.fillRect(4, -6, 6, 12);
+
+    ctx.restore();
+
+    // 이름표
+    ctx.fillStyle = '#fff';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(this.name, this.pos.x, this.pos.y - 16);
+  }
+}
+
+// 플레이어 1대 + AI 2대 생성
+const cars = [
+  new Car('플레이어', '#ef233c', 430, 80, true, 1.0),
+  new Car('AI-알파', '#3a86ff', 430, 105, false, 0.99),
+  new Car('AI-베타', '#ffbe0b', 430, 130, false, 0.96)
+];
+
+function drawTrack() {
+  // 트랙 외곽선 (잔디 경계)
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  waypoints.forEach((wp, i) => i === 0 ? ctx.moveTo(wp.x, wp.y) : ctx.lineTo(wp.x, wp.y));
+  ctx.closePath();
+  ctx.strokeStyle = '#4a4e69';
+  ctx.lineWidth = TRACK_WIDTH + 12;
+  ctx.stroke();
+
+  // 아스팔트 도로
+  ctx.strokeStyle = '#22223b';
+  ctx.lineWidth = TRACK_WIDTH;
+  ctx.stroke();
+
+  // 중앙 점선
+  ctx.setLineDash([15, 15]);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 결승선 (체커 플래그 느낌)
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(445, 52, 10, TRACK_WIDTH);
+  ctx.fillStyle = '#ef233c';
+  ctx.fillRect(445, 52, 10, 15);
+  ctx.fillRect(445, 82, 10, 15);
+  ctx.fillRect(445, 112, 10, 15);
+}
+
+function getRankings() {
+  return [...cars].sort((a, b) => {
+    if (a.finished && b.finished) return a.finishTime - b.finishTime;
+    if (a.finished) return -1;
+    if (b.finished) return 1;
+    if (a.lap !== b.lap) return b.lap - a.lap;
+    
+    // 같은 랩 내에서는 다음 웨이포인트 진행도 비교
+    const aWp = a.waypointIdx === 0 ? waypoints.length : a.waypointIdx;
+    const bWp = b.waypointIdx === 0 ? waypoints.length : b.waypointIdx;
+    if (aWp !== bWp) return bWp - aWp;
+
+    const aDist = Vec2.len(Vec2.sub(waypoints[a.waypointIdx], a.pos));
+    const bDist = Vec2.len(Vec2.sub(waypoints[b.waypointIdx], b.pos));
+    return aDist - bDist;
+  });
+}
+
+function loop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  drawTrack();
+
+  cars.forEach(car => {
+    car.update();
+    car.draw();
+  });
+
+  // UI 업데이트
+  const player = cars[0];
+  const rankings = getRankings();
+  const playerRank = rankings.indexOf(player) + 1;
+
+  document.getElementById('lapInfo').innerText = `랩(Lap): ${Math.min(player.lap + 1, TOTAL_LAPS)} / ${TOTAL_LAPS}`;
+  document.getElementById('statusInfo').innerText = `순위: ${playerRank}위 (${rankings.map(c => c.name).join(' > ')})`;
+
+  if (player.finished) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#fca311';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`완주! 최종 순위: ${playerRank}위`, canvas.width / 2, canvas.height / 2);
+    ctx.fillStyle = '#fff';
+    ctx.font = '18px sans-serif';
+    ctx.fillText('다시 시작하려면 F5(새로고침)를 누르세요.', canvas.width / 2, canvas.height / 2 + 45);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>벡터 외적 과일 자르기 (Vector Cross-Product Fruit Slicer)</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+  body {
+    background-color: #141824;
+    color: #f0f4f8;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  #ui-bar {
+    width: 900px;
+    max-width: 95vw;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    background: #1f2638;
+    border-radius: 12px 12px 0 0;
+    border: 1px solid #2e3852;
+    border-bottom: none;
+  }
+  .stat-group {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+  }
+  .stat {
+    font-size: 18px;
+    font-weight: bold;
+  }
+  .stat span {
+    color: #ffd166;
+    font-size: 22px;
+    margin-left: 6px;
+  }
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  button {
+    background: #3a86ff;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  button:hover {
+    background: #2563eb;
+  }
+  button.toggle-on {
+    background: #06d6a0;
+    color: #0b132b;
+  }
+  canvas {
+    background: radial-gradient(circle at center, #232b42 0%, #121622 100%);
+    border: 1px solid #2e3852;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    cursor: crosshair;
+    max-width: 95vw;
+    touch-action: none;
+  }
+  #math-info {
+    width: 900px;
+    max-width: 95vw;
+    margin-top: 10px;
+    padding: 10px 16px;
+    background: rgba(31, 38, 56, 0.8);
+    border-radius: 8px;
+    font-size: 13px;
+    color: #a8b2d1;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+
+<div id="ui-bar">
+  <div class="stat-group">
+    <div class="stat">점수: <span id="score">0</span></div>
+    <div class="stat">조각 수: <span id="pieces">0</span></div>
+    <div class="stat">라이프: <span id="lives">❤️❤️❤️</span></div>
+  </div>
+  <div class="controls">
+    <button id="debugBtn" class="toggle-on" onclick="toggleDebug()">벡터 시각화: ON</button>
+    <button onclick="resetGame()">다시 시작</button>
+  </div>
+</div>
+
+<canvas id="gameCanvas" width="900" height="580"></canvas>
+
+<div id="math-info">
+  <div>💡 마우스/터치로 드래그하여 과일을 자르세요! 잘린 조각도 여러 번 다시 자를 수 있습니다.</div>
+  <div>📐 원리: <b>2D 외적 (v1 × v2 = x1·y2 - y1·x2)</b> 부호 판별 및 선분 교차점 보간</div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let score = 0;
+let lives = 3;
+let isGameOver = false;
+let showDebug = true;
+
+let fruits = [];
+let particles = [];
+let bladeTrail = [];
+let isDragging = false;
+let prevMouse = null;
+
+let spawnTimer = 0;
+let spawnInterval = 95;
+
+// 2D 벡터 연산 유틸리티
+const Vec2 = {
+  sub: (a, b) => ({ x: a.x - b.x, y: a.y - b.y }),
+  add: (a, b) => ({ x: a.x + b.x, y: a.y + b.y }),
+  scale: (v, s) => ({ x: v.x * s, y: v.y * s }),
+  // 2D 외적 (스칼라 값: x1*y2 - y1*x2)
+  cross: (a, b) => a.x * b.y - a.y * b.x,
+  length: (v) => Math.hypot(v.x, v.y),
+  normalize: (v) => {
+    const len = Math.hypot(v.x, v.y) || 1;
+    return { x: v.x / len, y: v.y / len };
+  }
+};
+
+// 과일 종류 정의 (다각형 정점으로 생성)
+const FRUIT_TYPES = [
+  { name: '수박', radius: 46, outer: '#2b9348', inner: '#ef233c', seed: '#1b1b1b', sides: 16 },
+  { name: '오렌지', radius: 36, outer: '#f77f00', inner: '#fcbf49', seed: '#fff3b0', sides: 14 },
+  { name: '사과', radius: 34, outer: '#d90429', inner: '#fdf0d5', seed: '#582f0e', sides: 14 },
+  { name: '키위', radius: 30, outer: '#7f5539', inner: '#80b918', seed: '#1b1b1b', sides: 12 },
+  { name: '용과', radius: 40, outer: '#ff006e', inner: '#f8f9fa', seed: '#212529', sides: 15 }
+];
+
+function createPolygonVertices(radius, sides) {
+  const verts = [];
+  for (let i = 0; i < sides; i++) {
+    const angle = (i / sides) * Math.PI * 2;
+    // 자연스러운 과일 윤곽을 위해 미세한 반지름 변화 적용
+    const r = radius * (0.95 + 0.05 * Math.sin(i * 3));
+    verts.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+  }
+  return verts;
+}
+
+// 다각형 면적 계산 (신발끈 공식 = 외적의 합 / 2)
+function computePolygonArea(verts) {
+  let area = 0;
+  for (let i = 0; i < verts.length; i++) {
+    const j = (i + 1) % verts.length;
+    area += Vec2.cross(verts[i], verts[j]);
+  }
+  return Math.abs(area) * 0.5;
+}
+
+// 로컬 정점을 월드 좌표로 변환
+function getWorldVertices(poly) {
+  const cos = Math.cos(poly.angle);
+  const sin = Math.sin(poly.angle);
+  return poly.localVerts.map(v => ({
+    x: poly.x + (v.x * cos - v.y * sin),
+    y: poly.y + (v.x * sin + v.y * cos)
+  }));
+}
+
+// 월드 좌표를 로컬 좌표로 변환
+function worldToLocal(worldPt, center, angle) {
+  const dx = worldPt.x - center.x;
+  const dy = worldPt.y - center.y;
+  const cos = Math.cos(-angle);
+  const sin = Math.sin(-angle);
+  return {
+    x: dx * cos - dy * sin,
+    y: dx * sin + dy * cos
+  };
+}
+
+function spawnFruit() {
+  const type = FRUIT_TYPES[Math.floor(Math.random() * FRUIT_TYPES.length)];
+  const x = 180 + Math.random() * (canvas.width - 360);
+  const y = canvas.height + 50;
+  const targetX = canvas.width * 0.5 + (Math.random() - 0.5) * 300;
+  const vx = (targetX - x) * (0.012 + Math.random() * 0.005);
+  const vy = -(11.5 + Math.random() * 3.0);
+
+  const localVerts = createPolygonVertices(type.radius, type.sides);
+  fruits.push({
+    x, y, vx, vy,
+    angle: Math.random() * Math.PI * 2,
+    vAngle: (Math.random() - 0.5) * 0.08,
+    localVerts,
+    type,
+    isWhole: true,
+    cutCount: 0,
+    area: computePolygonArea(localVerts)
+  });
+}
+
+// 외적을 활용한 다각형 분할 알고리즘 (Sutherland-Hodgman 변형)
+function slicePolygon(poly, lineA, lineB) {
+  const cutVec = Vec2.sub(lineB, lineA);
+  if (Vec2.length(cutVec) < 5) return null;
+
+  const worldVerts = getWorldVertices(poly);
+  const leftVerts = [];
+  const rightVerts = [];
+  const intersections = [];
+
+  for (let i = 0; i < worldVerts.length; i++) {
+    const curr = worldVerts[i];
+    const next = worldVerts[(i + 1) % worldVerts.length];
+
+    // 칼날 벡터(cutVec)와 정점 벡터의 외적으로 좌/우 위치 판별
+    const dCurr = Vec2.cross(cutVec, Vec2.sub(curr, lineA));
+    const dNext = Vec2.cross(cutVec, Vec2.sub(next, lineA));
+
+    if (dCurr >= 0) leftVerts.push(curr);
+    if (dCurr <= 0) rightVerts.push(curr);
+
+    // 두 정점이 칼날 선분의 서로 다른 쪽에 있을 때 교차점 계산
+    if ((dCurr > 0 && dNext < 0) || (dCurr < 0 && dNext > 0)) {
+      const t = dCurr / (dCurr - dNext);
+      const intersectPt = {
+        x: curr.x + (next.x - curr.x) * t,
+        y: curr.y + (next.y - curr.y) * t
+      };
+      leftVerts.push(intersectPt);
+      rightVerts.push(intersectPt);
+      intersections.push(intersectPt);
+    }
+  }
+
+  // 교차점이 2개 이상이고 양쪽 모두 유효한 다각형(정점 3개 이상)을 이룰 때만 절단 성공
+  if (intersections.length >= 2 && leftVerts.length >= 3 && rightVerts.length >= 3) {
+    // 외적 방향에 수직인 법선 벡터 계산 (조각이 양쪽으로 갈라지는 힘)
+    const normal = Vec2.normalize({ x: -cutVec.y, y: cutVec.x });
+
+    const createPiece = (wVerts, pushDir) => {
+      // 새 조각의 무게중심 계산
+      let cx = 0, cy = 0;
+      for (const v of wVerts) { cx += v.x; cy += v.y; }
+      cx /= wVerts.length;
+      cy /= wVerts.length;
+
+      const localVerts = wVerts.map(v => worldToLocal(v, { x: cx, y: cy }, poly.angle));
+      const area = computePolygonArea(localVerts);
+
+      return {
+        x: cx,
+        y: cy,
+        vx: poly.vx + normal.x * pushDir * (2.2 + Math.random() * 1.2),
+        vy: poly.vy + normal.y * pushDir * (2.2 + Math.random() * 1.2) - 1.5,
+        angle: poly.angle,
+        vAngle: poly.vAngle + pushDir * (0.06 + Math.random() * 0.05),
+        localVerts,
+        type: poly.type,
+        isWhole: false,
+        cutCount: poly.cutCount + 1,
+        area
+      };
+    };
+
+    const pieceA = createPiece(leftVerts, 1);
+    const pieceB = createPiece(rightVerts, -1);
+
+    // 너무 작은 파편은 제외
+    const res = [];
+    if (pieceA.area > 120) res.push(pieceA);
+    if (pieceB.area > 120) res.push(pieceB);
+
+    return { pieces: res, intersections };
+  }
+
+  return null;
+}
+
+function spawnJuiceParticles(x, y, color, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 2 + Math.random() * 6;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: 2.5 + Math.random() * 4,
+      color,
+      alpha: 1.0
+    });
+  }
+}
+
+function handleSlice(p1, p2) {
+  if (isGameOver) return;
+  let newFruits = [];
+  let slicedAny = false;
+
+  for (let i = 0; i < fruits.length; i++) {
+    const f = fruits[i];
+    // 연속 무한 절단 방지를 위해 최대 4번까지 분할 허용
+    if (f.cutCount >= 4) {
+      newFruits.push(f);
+      continue;
+    }
+
+    const result = slicePolygon(f, p1, p2);
+    if (result && result.pieces.length > 0) {
+      slicedAny = true;
+      score += f.isWhole ? 10 : 15;
+      newFruits.push(...result.pieces);
+
+      const midX = (result.intersections[0].x + result.intersections[1].x) * 0.5;
+      const midY = (result.intersections[0].y + result.intersections[1].y) * 0.5;
+      spawnJuiceParticles(midX, midY, f.type.inner, 16);
+    } else {
+      newFruits.push(f);
+    }
+  }
+
+  if (slicedAny) {
+    fruits = newFruits;
+    updateUI();
+  }
+}
+
+function updateUI() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('pieces').textContent = fruits.length;
+  document.getElementById('lives').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+}
+
+function toggleDebug() {
+  showDebug = !showDebug;
+  const btn = document.getElementById('debugBtn');
+  btn.textContent = showDebug ? '벡터 시각화: ON' : '벡터 시각화: OFF';
+  btn.classList.toggle('toggle-on', showDebug);
+}
+
+function resetGame() {
+  score = 0;
+  lives = 3;
+  isGameOver = false;
+  fruits = [];
+  particles = [];
+  bladeTrail = [];
+  spawnTimer = 0;
+  updateUI();
+}
+
+// 입력 이벤트 처리
+function getPointerPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: (clientX - rect.left) * (canvas.width / rect.width),
+    y: (clientY - rect.top) * (canvas.height / rect.height)
+  };
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (isGameOver) return;
+  isDragging = true;
+  prevMouse = getPointerPos(e);
+  bladeTrail = [{ ...prevMouse, life: 1.0 }];
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!isDragging || isGameOver) return;
+  const currMouse = getPointerPos(e);
+  if (prevMouse) {
+    handleSlice(prevMouse, currMouse);
+    bladeTrail.push({ ...currMouse, life: 1.0 });
+  }
+  prevMouse = currMouse;
+});
+
+window.addEventListener('pointerup', () => {
+  isDragging = false;
+  prevMouse = null;
+});
+
+function update() {
+  if (!isGameOver) {
+    spawnTimer++;
+    if (spawnTimer >= spawnInterval) {
+      spawnFruit();
+      if (Math.random() < 0.35) spawnFruit();
+      spawnTimer = 0;
+      spawnInterval = Math.max(55, 95 - Math.floor(score / 100) * 5);
+    }
+  }
+
+  // 과일 물리 업데이트
+  const gravity = 0.24;
+  for (let i = fruits.length - 1; i >= 0; i--) {
+    const f = fruits[i];
+    f.x += f.vx;
+    f.y += f.vy;
+    f.vy += gravity;
+    f.angle += f.vAngle;
+
+    // 화면 아래로 떨어졌을 때 처리
+    if (f.y > canvas.height + 90) {
+      if (f.isWhole && !isGameOver) {
+        lives--;
+        updateUI();
+        if (lives <= 0) {
+          isGameOver = true;
+        }
+      }
+      fruits.splice(i, 1);
+    }
+  }
+
+  // 과즙 파티클 업데이트
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.15;
+    p.alpha -= 0.025;
+    if (p.alpha <= 0) particles.splice(i, 1);
+  }
+
+  // 칼날 궤적 페이드아웃
+  for (let i = bladeTrail.length - 1; i >= 0; i--) {
+    bladeTrail[i].life -= 0.08;
+    if (bladeTrail[i].life <= 0) bladeTrail.splice(i, 1);
+  }
+
+  document.getElementById('pieces').textContent = fruits.length;
+}
+
+function drawPolygon(poly) {
+  ctx.save();
+  ctx.translate(poly.x, poly.y);
+  ctx.rotate(poly.angle);
+
+  // 과일 과육 채우기
+  ctx.beginPath();
+  poly.localVerts.forEach((v, idx) => {
+    if (idx === 0) ctx.moveTo(v.x, v.y);
+    else ctx.lineTo(v.x, v.y);
+  });
+  ctx.closePath();
+
+  ctx.fillStyle = poly.type.inner;
+  ctx.fill();
+
+  // 껍질 외곽선
+  ctx.lineWidth = poly.isWhole ? 6 : 4;
+  ctx.strokeStyle = poly.type.outer;
+  ctx.stroke();
+
+  // 온전한 과일일 경우 씨앗 디테일 표현
+  if (poly.isWhole) {
+    ctx.fillStyle = poly.type.seed;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * poly.type.radius * 0.45, Math.sin(a) * poly.type.radius * 0.45, 2.5, 4, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 벡터 시각화 모드: 로컬 정점과 법선/중심 벡터 표시
+  if (showDebug) {
+    ctx.fillStyle = '#00f5d4';
+    for (const v of poly.localVerts) {
+      ctx.beginPath();
+      ctx.arc(v.x, v.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 무게중심 점
+    ctx.fillStyle = '#ffbe0b';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 배경 격자 (수학적 좌표계 느낌)
+  if (showDebug) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < canvas.width; x += 50) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += 50) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+  }
+
+  // 과일 렌더링
+  for (const f of fruits) {
+    drawPolygon(f);
+  }
+
+  // 파티클 렌더링
+  for (const p of particles) {
+    ctx.save();
+    ctx.globalAlpha = p.alpha;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 칼날 궤적 렌더링
+  if (bladeTrail.length > 1) {
+    for (let i = 1; i < bladeTrail.length; i++) {
+      const p0 = bladeTrail[i - 1];
+      const p1 = bladeTrail[i];
+      ctx.strokeStyle = `rgba(0, 245, 212, ${p1.life})`;
+      ctx.lineWidth = p1.life * 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+
+    // 벡터 시각화 모드: 절단 벡터 방향 화살표 및 외적 법선 표시
+    if (showDebug && bladeTrail.length >= 2) {
+      const start = bladeTrail[0];
+      const end = bladeTrail[bladeTrail.length - 1];
+      const v = Vec2.sub(end, start);
+      const len = Vec2.length(v);
+      if (len > 15) {
+        const dir = Vec2.normalize(v);
+        const normal = { x: -dir.y, y: dir.x };
+        const mid = { x: (start.x + end.x) * 0.5, y: (start.y + end.y) * 0.5 };
+
+        // 외적 부호(+) 영역 법선 화살표
+        ctx.strokeStyle = '#ff006e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(mid.x, mid.y);
+        ctx.lineTo(mid.x + normal.x * 35, mid.y + normal.y * 35);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff006e';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText('외적(+) 법선', mid.x + normal.x * 40, mid.y + normal.y * 40);
+      }
+    }
+  }
+
+  // 게임 오버 화면
+  if (isGameOver) {
+    ctx.fillStyle = 'rgba(11, 19, 43, 0.82)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 20);
+
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(`최종 점수: ${score}점`, canvas.width / 2, canvas.height / 2 + 25);
+
+    ctx.fillStyle = '#a8b2d1';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('상단의 [다시 시작] 버튼을 눌러 재도전하세요!', canvas.width / 2, canvas.height / 2 + 65);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+updateUI();
+loop();
+</script>
+</body>
+</html>

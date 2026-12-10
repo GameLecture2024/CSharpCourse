@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>60초 벡터 스플라인 레이서</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background-color: #0b0e14;
+    color: #f0f4f8;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+  #gameContainer {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    background: #0f131a;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #hud {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-box {
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 12px;
+    padding: 12px 20px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  .hud-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+  .hud-value { font-size: 28px; font-weight: 800; color: #38bdf8; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  #timeValue.urgent { color: #f43f5e; animation: pulse 0.5s infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+
+  #buildupUI {
+    position: absolute;
+    bottom: 18%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 360px;
+    text-align: center;
+    z-index: 20;
+    display: none;
+  }
+  .gauge-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #fbbf24;
+    margin-bottom: 8px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+  }
+  .gauge-bar-bg {
+    position: relative;
+    width: 100%;
+    height: 24px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 2px solid #475569;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .gauge-perfect-zone {
+    position: absolute;
+    left: 82.5%; /* 1.65s / 2.0s */
+    width: 10%;  /* 0.20s / 2.0s */
+    height: 100%;
+    background: rgba(16, 185, 129, 0.5);
+    border-left: 2px solid #10b981;
+    border-right: 2px solid #10b981;
+  }
+  .gauge-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #38bdf8, #818cf8);
+  }
+  .gauge-hint {
+    font-size: 13px;
+    color: #cbd5e1;
+    margin-top: 8px;
+  }
+
+  #bannerMsg {
+    position: absolute;
+    top: 26%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 32px;
+    font-weight: 900;
+    color: #fbbf24;
+    text-shadow: 0 4px 16px rgba(251, 191, 36, 0.5);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 15;
+    text-align: center;
+  }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 14, 20, 0.85);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 30;
+    text-align: center;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 42px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #38bdf8, #818cf8, #f472b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+  }
+  .subtitle {
+    color: #94a3b8;
+    font-size: 16px;
+    max-width: 520px;
+    line-height: 1.6;
+    margin-bottom: 28px;
+  }
+  .controls-info {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .key-badge {
+    background: #1e293b;
+    border: 1px solid #334155;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #e2e8f0;
+  }
+  .key-badge span { color: #38bdf8; font-weight: 700; }
+  button {
+    background: linear-gradient(135deg, #0284c7, #4f46e5);
+    color: white;
+    border: none;
+    padding: 16px 42px;
+    font-size: 18px;
+    font-weight: 800;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 8px 25px rgba(56, 189, 248, 0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(56, 189, 248, 0.6);
+  }
+  #resultStats {
+    display: none;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 24px 40px;
+    margin-bottom: 28px;
+  }
+  .stat-row { font-size: 18px; margin: 8px 0; color: #cbd5e1; }
+  .stat-row strong { color: #38bdf8; font-size: 24px; margin-left: 8px; }
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-label">남은 시간</div>
+      <div class="hud-value" id="timeValue">60.0s</div>
+    </div>
+    <div class="hud-box" style="text-align: center;">
+      <div class="hud-label">주행 거리 (목표 기록)</div>
+      <div class="hud-value" id="distValue">0 m</div>
+    </div>
+    <div class="hud-box" style="text-align: right;">
+      <div class="hud-label">현재 속도</div>
+      <div class="hud-value" id="speedValue">0 km/h</div>
+    </div>
+  </div>
+
+  <div id="buildupUI">
+    <div class="gauge-title">엔진 예열 중! 녹색 구간(1.65s~1.85s)에서 SPACE 키 입력!</div>
+    <div class="gauge-bar-bg">
+      <div class="gauge-perfect-zone"></div>
+      <div class="gauge-fill" id="gaugeFill"></div>
+    </div>
+    <div class="gauge-hint">타이밍 성공 시 초기 속도 1.4배 + 1.5초 부스트 발동</div>
+  </div>
+
+  <div id="bannerMsg"></div>
+
+  <div id="overlay">
+    <h1 id="overlayTitle">60초 스플라인 벡터 레이서</h1>
+    <p class="subtitle" id="overlayDesc">
+      제한 시간 60초 동안 최대한 멀리 주행하세요.<br>
+      2초 전 경로 예고와 2초 주기 장애물 리듬을 읽어 완벽한 코너링을 구사하세요!
+    </p>
+    <div id="resultStats">
+      <div class="stat-row">최종 주행 거리:<strong id="finalDist">0 m</strong></div>
+      <div class="stat-row">최고 기록:<strong id="bestDist">0 m</strong></div>
+      <div class="stat-row">벽/장애물 충돌 횟수:<strong id="crashCount">0 회</strong></div>
+    </div>
+    <div class="controls-info">
+      <div class="key-badge"><span>← / →</span> 또는 <span>A / D</span> : 코너링 조향 (easeOutCubic)</div>
+      <div class="key-badge"><span>SPACE</span> : 스타트 대시 타이밍</div>
+    </div>
+    <button id="startBtn">레이스 시작하기</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const timeEl = document.getElementById('timeValue');
+const distEl = document.getElementById('distValue');
+const speedEl = document.getElementById('speedValue');
+const buildupUI = document.getElementById('buildupUI');
+const gaugeFill = document.getElementById('gaugeFill');
+const bannerMsg = document.getElementById('bannerMsg');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlayTitle');
+const overlayDesc = document.getElementById('overlayDesc');
+const resultStats = document.getElementById('resultStats');
+const startBtn = document.getElementById('startBtn');
+
+let width, height;
+function resize() {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// 이징 함수 정의 (Spec 기준)
+const easeOutCubic = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const easeOutQuad = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 2);
+const easeInOutSine = (x) => -(Math.cos(Math.PI * Math.min(1, Math.max(0, x))) - 1) / 2;
+
+// 게임 상태
+let gameState = 'MENU'; // MENU, BUILDUP, RACING, GAMEOVER
+let elapsedTime = 0;    // 0 ~ 60s
+let buildupTimer = 0;   // 0 ~ 2.0s
+let buildupTriggered = false;
+let perfectStart = false;
+let bestDistance = 0;
+
+// 트랙 & 스플라인 설정
+const TRACK_WIDTH = 260;
+const SEGMENT_LENGTH = 180;
+let splinePoints = [];
+let sampledTrack = []; // { x, y, tx, ty, nx, ny, dist }
+let obstacles = [];    // { dist, phaseOffset, radius }
+let particles = [];
+
+// 플레이어 차량 상태
+const car = {
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  angle: -Math.PI / 2,
+  speed: 0,
+  baseMaxSpeed: 400,
+  boostTimer: 0,
+  invulnTimer: 0,
+  steerDir: 0,
+  steerHoldTime: 0,
+  releaseTime: 0.3,
+  lastSteerAngle: 0,
+  width: 24,
+  height: 44,
+  distanceTraveled: 0,
+  crashes: 0,
+  trackIdx: 0
+};
+
+// 키 입력
+const keys = { left: false, right: false };
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+  if (e.code === 'Space' && gameState === 'BUILDUP' && !buildupTriggered) {
+    handleBuildupInput();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+});
+
+function showBanner(text, color = '#fbbf24', duration = 1200) {
+  bannerMsg.textContent = text;
+  bannerMsg.style.color = color;
+  bannerMsg.style.opacity = '1';
+  bannerMsg.style.transform = 'translate(-50%, -60%) scale(1.05)';
+  clearTimeout(bannerMsg._timer);
+  bannerMsg._timer = setTimeout(() => {
+    bannerMsg.style.opacity = '0';
+    bannerMsg.style.transform = 'translate(-50%, -50%) scale(1)';
+  }, duration);
+}
+
+// Catmull-Rom 스플라인 보간
+function catmullRom(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return {
+    x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+    y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+  };
+}
+
+function generateInitialTrack() {
+  splinePoints = [];
+  sampledTrack = [];
+  obstacles = [];
+
+  // 시작 직선 구간
+  for (let i = 0; i < 6; i++) {
+    splinePoints.push({ x: 0, y: -i * SEGMENT_LENGTH });
+  }
+  extendSpline(80);
+}
+
+let currentGenAngle = -Math.PI / 2;
+function extendSpline(count) {
+  for (let i = 0; i < count; i++) {
+    const last = splinePoints[splinePoints.length - 1];
+    const idx = splinePoints.length;
+
+    // 초반엔 완만하게, 뒤로 갈수록 커브 변화폭 증가
+    const maxTurn = idx < 25 ? 0.32 : (idx < 65 ? 0.52 : 0.65);
+    const wave = Math.sin(idx * 0.45) * 0.25;
+    const deltaAngle = (Math.random() - 0.5) * maxTurn + wave * 0.3;
+    currentGenAngle += deltaAngle;
+    // 너무 아래로 꺾이지 않도록 전체 진행 방향(상단 -PI/2) 기준 제한
+    if (currentGenAngle > -0.25) currentGenAngle = -0.25;
+    if (currentGenAngle < -Math.PI + 0.25) currentGenAngle = -Math.PI + 0.25;
+
+    const nx = last.x + Math.cos(currentGenAngle) * SEGMENT_LENGTH;
+    const ny = last.y + Math.sin(currentGenAngle) * SEGMENT_LENGTH;
+    splinePoints.push({ x: nx, y: ny });
+  }
+  rebuildSampledTrack();
+}
+
+function rebuildSampledTrack() {
+  const startIdx = sampledTrack.length === 0 ? 1 : Math.floor(sampledTrack.length / 20) + 1;
+  const steps = 20;
+
+  for (let i = startIdx; i < splinePoints.length - 2; i++) {
+    const p0 = splinePoints[i - 1];
+    const p1 = splinePoints[i];
+    const p2 = splinePoints[i + 1];
+    const p3 = splinePoints[i + 2];
+
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      const pt = catmullRom(p0, p1, p2, p3, t);
+      const prev = sampledTrack[sampledTrack.length - 1];
+      let dist = 0;
+      if (prev) {
+        dist = prev.dist + Math.hypot(pt.x - prev.x, pt.y - prev.y);
+      }
+      sampledTrack.push({ x: pt.x, y: pt.y, tx: 0, ty: -1, nx: 1, ny: 0, dist });
+    }
+  }
+
+  // 접선(Tangent) 및 법선(Normal) 벡터 계산
+  for (let i = 0; i < sampledTrack.length - 1; i++) {
+    const curr = sampledTrack[i];
+    const next = sampledTrack[i + 1];
+    const dx = next.x - curr.x;
+    const dy = next.y - curr.y;
+    const len = Math.hypot(dx, dy) || 1;
+    curr.tx = dx / len;
+    curr.ty = dy / len;
+    curr.nx = -curr.ty;
+    curr.ny = curr.tx;
+  }
+
+  // 장애물 배치 (적응 구간 이후 ~6500px 지점부터 주기적 생성)
+  const lastObsDist = obstacles.length > 0 ? obstacles[obstacles.length - 1].dist : 6500;
+  const maxDist = sampledTrack[sampledTrack.length - 1].dist - 1000;
+  for (let d = lastObsDist + 1100; d < maxDist; d += 1050 + Math.random() * 450) {
+    obstacles.push({
+      dist: d,
+      phaseOffset: Math.random() * Math.PI * 2,
+      radius: 22
+    });
+  }
+}
+
+function getTrackPointAtDist(targetDist) {
+  if (sampledTrack.length === 0) return { x: 0, y: 0, tx: 0, ty: -1, nx: 1, ny: 0, dist: 0 };
+  let low = 0, high = sampledTrack.length - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (sampledTrack[mid].dist < targetDist) low = mid + 1;
+    else high = mid;
+  }
+  return sampledTrack[Math.min(low, sampledTrack.length - 2)];
+}
+
+function findClosestTrackIndex(x, y, hintIdx) {
+  let bestIdx = hintIdx;
+  let bestDistSq = Infinity;
+  const start = Math.max(0, hintIdx - 40);
+  const end = Math.min(sampledTrack.length - 2, hintIdx + 120);
+  for (let i = start; i <= end; i++) {
+    const dx = x - sampledTrack[i].x;
+    const dy = y - sampledTrack[i].y;
+    const dSq = dx * dx + dy * dy;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+// SAT (Separating Axis Theorem) 충돌 판정 함수
+function getOBBAxes(corners) {
+  const axes = [];
+  for (let i = 0; i < 2; i++) {
+    const p1 = corners[i];
+    const p2 = corners[(i + 1) % 4];
+    const edge = { x: p2.x - p1.x, y: p2.y - p1.y };
+    const len = Math.hypot(edge.x, edge.y) || 1;
+    axes.push({ x: -edge.y / len, y: edge.x / len });
+  }
+  return axes;
+}
+
+function projectPolygon(axis, corners) {
+  let min = Infinity, max = -Infinity;
+  for (const p of corners) {
+    const proj = p.x * axis.x + p.y * axis.y;
+    if (proj < min) min = proj;
+    if (proj > max) max = proj;
+  }
+  return { min, max };
+}
+
+function checkSATCollision(polyA, polyB) {
+  const axes = [...getOBBAxes(polyA), ...getOBBAxes(polyB)];
+  let minOverlap = Infinity;
+  let smallestAxis = null;
+
+  for (const axis of axes) {
+    const projA = projectPolygon(axis, polyA);
+    const projB = projectPolygon(axis, polyB);
+    const overlap = Math.min(projA.max, projB.max) - Math.max(projA.min, projB.min);
+    if (overlap <= 0) return null; // 분리축 존재 -> 충돌 없음
+    if (overlap < minOverlap) {
+      minOverlap = overlap;
+      smallestAxis = axis;
+    }
+  }
+
+  // 중심 벡터 방향으로 밀어내기 축 정렬
+  const centerA = polyA.reduce((acc, p) => ({ x: acc.x + p.x / 4, y: acc.y + p.y / 4 }), { x: 0, y: 0 });
+  const centerB = polyB.reduce((acc, p) => ({ x: acc.x + p.x / 4, y: acc.y + p.y / 4 }), { x: 0, y: 0 });
+  const dir = { x: centerA.x - centerB.x, y: centerA.y - centerB.y };
+  if (dir.x * smallestAxis.x + dir.y * smallestAxis.y < 0) {
+    smallestAxis = { x: -smallestAxis.x, y: -smallestAxis.y };
+  }
+
+  return { overlap: minOverlap, normal: smallestAxis };
+}
+
+function getBoxCorners(cx, cy, w, h, angle) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const hw = w / 2;
+  const hh = h / 2;
+  // angle은 진행 방향이므로 전방이 hh, 좌우가 hw
+  const local = [
+    { x: hh, y: -hw },
+    { x: hh, y: hw },
+    { x: -hh, y: hw },
+    { x: -hh, y: -hw }
+  ];
+  return local.map(p => ({
+    x: cx + p.x * cos - p.y * sin,
+    y: cy + p.x * sin + p.y * cos
+  }));
+}
+
+function spawnSparks(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const spd = 80 + Math.random() * 220;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd,
+      life: 0.35 + Math.random() * 0.25,
+      maxLife: 0.6,
+      color
+    });
+  }
+}
+
+function handleBuildupInput() {
+  buildupTriggered = true;
+  if (buildupTimer >= 1.65 && buildupTimer <= 1.85) {
+    perfectStart = true;
+    showBanner('PERFECT START! 속도 1.4배 + 부스트!', '#10b981', 1500);
+    spawnSparks(car.x, car.y, '#10b981', 25);
+  } else {
+    perfectStart = false;
+    showBanner('타이밍 미스! 일반 출발', '#f43f5e', 1000);
+  }
+}
+
+function startGame() {
+  overlay.style.display = 'none';
+  resultStats.style.display = 'none';
+  generateInitialTrack();
+
+  elapsedTime = 0;
+  buildupTimer = 0;
+  buildupTriggered = false;
+  perfectStart = false;
+
+  car.x = 0;
+  car.y = -100;
+  car.angle = -Math.PI / 2;
+  car.speed = 0;
+  car.boostTimer = 0;
+  car.invulnTimer = 0;
+  car.steerDir = 0;
+  car.steerHoldTime = 0;
+  car.releaseTime = 0.3;
+  car.distanceTraveled = 0;
+  car.crashes = 0;
+  car.trackIdx = 0;
+  particles = [];
+
+  gameState = 'BUILDUP';
+  buildupUI.style.display = 'block';
+  gaugeFill.style.width = '0%';
+}
+
+startBtn.addEventListener('click', startGame);
+
+// 메인 업데이트 루프
+let lastTime = performance.now();
+function update(dt) {
+  // 파티클 업데이트
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  if (gameState === 'BUILDUP') {
+    buildupTimer += dt;
+    const pct = Math.min(100, (buildupTimer / 2.0) * 100);
+    gaugeFill.style.width = pct + '%';
+
+    if (buildupTimer >= 2.0) {
+      buildupUI.style.display = 'none';
+      gameState = 'RACING';
+      elapsedTime = 2.0; // 0~2s 빌드업 이후 2s~60s 레이싱 진행
+      if (perfectStart) {
+        car.speed = car.baseMaxSpeed * 1.4;
+        car.boostTimer = 1.5;
+      } else {
+        car.speed = car.baseMaxSpeed * 0.85;
+        showBanner('GO!', '#38bdf8', 800);
+      }
+    }
+    return;
+  }
+
+  if (gameState !== 'RACING') return;
+
+  elapsedTime += dt;
+  const remaining = Math.max(0, 60.0 - elapsedTime);
+  timeEl.textContent = remaining.toFixed(1) + 's';
+  if (remaining <= 10) timeEl.classList.add('urgent');
+  else timeEl.classList.remove('urgent');
+
+  if (elapsedTime >= 60.0) {
+    endGame();
+    return;
+  }
+
+  // 1. 타임라인 구간별 목표 최고 속도 (Spec 4번 페이싱)
+  let targetMaxSpeed = 400;
+  if (elapsedTime < 20) {
+    targetMaxSpeed = 400 + ((elapsedTime - 2) / 18) * 100; // 400 -> 500
+  } else if (elapsedTime < 45) {
+    targetMaxSpeed = 500 + ((elapsedTime - 20) / 25) * 150; // 500 -> 650
+  } else {
+    targetMaxSpeed = 650 + ((elapsedTime - 45) / 15) * 150; // 650 -> 800
+  }
+
+  if (car.boostTimer > 0) {
+    car.boostTimer -= dt;
+    targetMaxSpeed *= 1.3;
+  }
+  if (car.invulnTimer > 0) {
+    car.invulnTimer -= dt;
+  }
+
+  // 가속 보간 (코너 탈출 후 easeOutQuad 느낌으로 부드럽게 최고속 복귀)
+  const accelRate = car.speed < targetMaxSpeed ? 320 : 250;
+  if (car.speed < targetMaxSpeed) {
+    car.speed = Math.min(targetMaxSpeed, car.speed + accelRate * dt);
+  } else {
+    car.speed = Math.max(targetMaxSpeed, car.speed - accelRate * dt);
+  }
+
+  // 2. 방향 벡터 조향 보간 (easeOutCubic & easeOutQuad)
+  const inputDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  const maxTurnSpeed = 2.65; // rad/s
+
+  if (inputDir !== 0) {
+    if (car.steerDir !== inputDir) {
+      car.steerDir = inputDir;
+      car.steerHoldTime = 0;
+    }
+    car.steerHoldTime += dt;
+    car.releaseTime = 0;
+    const progress = Math.min(1, car.steerHoldTime / 0.25);
+    const eased = easeOutCubic(progress);
+    const angularVel = inputDir * maxTurnSpeed * (0.35 + 0.65 * eased);
+    car.angle += angularVel * dt;
+  } else {
+    car.steerDir = 0;
+    car.steerHoldTime = 0;
+    car.releaseTime = Math.min(0.3, car.releaseTime + dt);
+
+    // 조향 키를 떼면 스플라인 접선 방향으로 easeOutQuad 탄력 복귀 보조
+    const currNode = sampledTrack[car.trackIdx];
+    if (currNode) {
+      const trackAngle = Math.atan2(currNode.ty, currNode.tx);
+      let angleDiff = trackAngle - car.angle;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+      const assistFactor = (1 - easeOutQuad(car.releaseTime / 0.3)) * 2.2;
+      car.angle += angleDiff * assistFactor * dt;
+    }
+  }
+
+  // 방향 벡터 이동
+  car.vx = Math.cos(car.angle) * car.speed;
+  car.vy = Math.sin(car.angle) * car.speed;
+  car.x += car.vx * dt;
+  car.y += car.vy * dt;
+
+  // 스플라인 트랙 인덱스 및 거리 갱신
+  car.trackIdx = findClosestTrackIndex(car.x, car.y, car.trackIdx);
+  const currentTrackNode = sampledTrack[car.trackIdx];
+  car.distanceTraveled = Math.max(car.distanceTraveled, currentTrackNode.dist);
+
+  // 필요 시 트랙 동적 연장
+  if (car.trackIdx > sampledTrack.length - 400) {
+    extendSpline(40);
+  }
+
+  // 3. SAT 충돌 판정 (트랙 좌/우 경계벽 & 2초 주기 삼각함수 장애물)
+  const carCorners = getBoxCorners(car.x, car.y, car.width, car.height, car.angle);
+
+  // (A) 트랙 경계벽 SAT 판정 (인근 세그먼트 검사)
+  for (let i = Math.max(0, car.trackIdx - 4); i <= Math.min(sampledTrack.length - 2, car.trackIdx + 4); i++) {
+    const p1 = sampledTrack[i];
+    const p2 = sampledTrack[i + 1];
+    const halfW = TRACK_WIDTH / 2;
+
+    // 좌측 벽 & 우측 벽 OBB 생성
+    const segDx = p2.x - p1.x;
+    const segDy = p2.y - p1.y;
+    const segLen = Math.hypot(segDx, segDy) || 1;
+    const segAngle = Math.atan2(segDy, segDx);
+    const wallThick = 30;
+
+    const leftCenter = {
+      x: (p1.x + p2.x) * 0.5 - p1.nx * (halfW + wallThick * 0.5),
+      y: (p1.y + p2.y) * 0.5 - p1.ny * (halfW + wallThick * 0.5)
+    };
+    const rightCenter = {
+      x: (p1.x + p2.x) * 0.5 + p1.nx * (halfW + wallThick * 0.5),
+      y: (p1.y + p2.y) * 0.5 + p1.ny * (halfW + wallThick * 0.5)
+    };
+
+    const leftWallPoly = getBoxCorners(leftCenter.x, leftCenter.y, wallThick, segLen + 8, segAngle);
+    const rightWallPoly = getBoxCorners(rightCenter.x, rightCenter.y, wallThick, segLen + 8, segAngle);
+
+    for (const wallPoly of [leftWallPoly, rightWallPoly]) {
+      const hit = checkSATCollision(carCorners, wallPoly);
+      if (hit) {
+        // 위치 보정
+        car.x += hit.normal.x * hit.overlap;
+        car.y += hit.normal.y * hit.overlap;
+
+        // 입사각 계산 (정면 vs 벽 긁힘 슬라이딩)
+        const dirX = Math.cos(car.angle);
+        const dirY = Math.sin(car.angle);
+        const impactDot = Math.abs(dirX * hit.normal.x + dirY * hit.normal.y);
+
+        if (car.invulnTimer <= 0) {
+          if (impactDot > 0.65) {
+            // 정면 충돌: 속도 55% 감소 + 0.4초 무적
+            car.speed *= 0.45;
+            car.invulnTimer = 0.4;
+            car.crashes++;
+            showBanner('정면 충돌! 속도 -55%', '#f43f5e', 700);
+            spawnSparks(car.x, car.y, '#f43f5e', 18);
+          } else {
+            // 벽 긁힘(슬라이딩): 속도 15% 감소 + 스파크
+            car.speed *= 0.85;
+            car.invulnTimer = 0.15;
+            spawnSparks(car.x, car.y, '#fbbf24', 8);
+          }
+        }
+
+        // 차체 방향을 트랙 접선 쪽으로 부드럽게 정렬
+        const trackAngle = Math.atan2(p1.ty, p1.tx);
+        car.angle = car.angle * 0.75 + trackAngle * 0.25;
+        break;
+      }
+    }
+  }
+
+  // (B) 2초 주기 삼각함수 장애물 SAT 판정
+  for (const obs of obstacles) {
+    if (Math.abs(obs.dist - currentTrackNode.dist) > 300) continue;
+    const obsNode = getTrackPointAtDist(obs.dist);
+    // Spec ③: 2초 주기 왕복 Math.sin(elapsedTime * Math.PI)
+    const offset = TRACK_WIDTH * 0.35 * Math.sin(elapsedTime * Math.PI + obs.phaseOffset);
+    const ox = obsNode.x + obsNode.nx * offset;
+    const oy = obsNode.y + obsNode.ny * offset;
+
+    const obsPoly = getBoxCorners(ox, oy, obs.radius * 1.8, obs.radius * 1.8, elapsedTime * 2);
+    const hit = checkSATCollision(carCorners, obsPoly);
+    if (hit && car.invulnTimer <= 0) {
+      car.x += hit.normal.x * hit.overlap;
+      car.y += hit.normal.y * hit.overlap;
+      car.speed *= 0.45; // 속도 55% 감소
+      car.invulnTimer = 0.4;
+      car.crashes++;
+      showBanner('장애물 충돌! 속도 -55%', '#f43f5e', 800);
+      spawnSparks(ox, oy, '#f43f5e', 22);
+    }
+  }
+
+  // HUD 갱신
+  distEl.textContent = Math.floor(car.distanceTraveled / 10) + ' m';
+  speedEl.textContent = Math.floor(car.speed * 0.36) + ' km/h';
+}
+
+function endGame() {
+  gameState = 'GAMEOVER';
+  const finalMeters = Math.floor(car.distanceTraveled / 10);
+  if (finalMeters > bestDistance) {
+    bestDistance = finalMeters;
+  }
+
+  overlayTitle.textContent = '60초 레이스 종료!';
+  overlayDesc.textContent = '코너링 타이밍과 2초 전 예고를 활용해 최고 기록에 다시 도전해보세요.';
+  document.getElementById('finalDist').textContent = finalMeters + ' m';
+  document.getElementById('bestDist').textContent = bestDistance + ' m';
+  document.getElementById('crashCount').textContent = car.crashes + ' 회';
+
+  resultStats.style.display = 'block';
+  startBtn.textContent = '한 판 더 도전하기';
+  overlay.style.display = 'flex';
+}
+
+function render() {
+  ctx.fillStyle = '#0f131a';
+  ctx.fillRect(0, 0, width, height);
+
+  if (sampledTrack.length === 0) return;
+
+  // 카메라 줌 & 선행 시야 계산
+  let zoom = 1.0;
+  if (gameState === 'BUILDUP') {
+    // 시작 빌드업 2.0초 동안 서서히 줌인 (easeInOutSine)
+    zoom = 0.85 + 0.25 * easeInOutSine(buildupTimer / 2.0);
+  } else if (elapsedTime >= 45) {
+    // 45초~60초 스퍼트 구간 시야 확보 (1.15배 확장 -> 줌 0.87)
+    const t = Math.min(1, (elapsedTime - 45) / 3.0);
+    zoom = 1.0 - 0.13 * t;
+  }
+
+  ctx.save();
+  ctx.translate(width / 2, height * 0.72);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-car.x, -car.y);
+
+  // 배경 그리드 (속도감 체감용)
+  const gridSize = 160;
+  const startX = Math.floor((car.x - width) / gridSize) * gridSize;
+  const endX = car.x + width;
+  const startY = Math.floor((car.y - height * 1.5) / gridSize) * gridSize;
+  const endY = car.y + height;
+
+  ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let gx = startX; gx <= endX; gx += gridSize) {
+    ctx.moveTo(gx, startY);
+    ctx.lineTo(gx, endY);
+  }
+  for (let gy = startY; gy <= endY; gy += gridSize) {
+    ctx.moveTo(startX, gy);
+    ctx.lineTo(endX, gy);
+  }
+  ctx.stroke();
+
+  // 렌더링할 트랙 범위
+  const renderStart = Math.max(0, car.trackIdx - 40);
+  const renderEnd = Math.min(sampledTrack.length - 1, car.trackIdx + 240);
+
+  // 1. 트랙 아스팔트 바닥
+  ctx.beginPath();
+  for (let i = renderStart; i <= renderEnd; i++) {
+    const p = sampledTrack[i];
+    const lx = p.x - p.nx * (TRACK_WIDTH / 2);
+    const ly = p.y - p.ny * (TRACK_WIDTH / 2);
+    if (i === renderStart) ctx.moveTo(lx, ly);
+    else ctx.lineTo(lx, ly);
+  }
+  for (let i = renderEnd; i >= renderStart; i--) {
+    const p = sampledTrack[i];
+    const rx = p.x + p.nx * (TRACK_WIDTH / 2);
+    const ry = p.y + p.ny * (TRACK_WIDTH / 2);
+    ctx.lineTo(rx, ry);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#1e293b';
+  ctx.fill();
+
+  // 2. 트랙 좌/우 경계 연석 라인
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#38bdf8';
+  ctx.beginPath();
+  for (let i = renderStart; i <= renderEnd; i++) {
+    const p = sampledTrack[i];
+    const lx = p.x - p.nx * (TRACK_WIDTH / 2);
+    const ly = p.y - p.ny * (TRACK_WIDTH / 2);
+    if (i === renderStart) ctx.moveTo(lx, ly);
+    else ctx.lineTo(lx, ly);
+  }
+  ctx.stroke();
+
+  ctx.beginPath();
+  for (let i = renderStart; i <= renderEnd; i++) {
+    const p = sampledTrack[i];
+    const rx = p.x + p.nx * (TRACK_WIDTH / 2);
+    const ry = p.y + p.ny * (TRACK_WIDTH / 2);
+    if (i === renderStart) ctx.moveTo(rx, ry);
+    else ctx.lineTo(rx, ry);
+  }
+  ctx.stroke();
+
+  // 3. 중앙 가이드라인 (스플라인 중심선)
+  ctx.setLineDash([24, 24]);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.beginPath();
+  for (let i = renderStart; i <= renderEnd; i++) {
+    const p = sampledTrack[i];
+    if (i === renderStart) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 4. [Spec ①] 2초 전 예상 경로 하이라이트 & 급커브/장애물 경고
+  const currentNode = sampledTrack[car.trackIdx];
+  const effectiveSpeed = Math.max(car.speed, 400);
+  const warnDist = effectiveSpeed * 2.0; // 항상 2초 뒤 지점 계산
+  const futureNode = getTrackPointAtDist(currentNode.dist + warnDist);
+
+  // 전방 2초 구간 하이라이트 라인
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+  ctx.beginPath();
+  let startedWarn = false;
+  for (let i = car.trackIdx; i <= renderEnd; i++) {
+    const p = sampledTrack[i];
+    if (p.dist > currentNode.dist + warnDist) break;
+    if (!startedWarn) {
+      ctx.moveTo(p.x, p.y);
+      startedWarn = true;
+    } else {
+      ctx.lineTo(p.x, p.y);
+    }
+  }
+  ctx.stroke();
+
+  // 2초 후 지점 마커 및 곡률 내적(dotProduct) 판정
+  const dotProduct = currentNode.tx * futureNode.tx + currentNode.ty * futureNode.ty;
+  const crossProduct = currentNode.tx * futureNode.ty - currentNode.ty * futureNode.tx;
+
+  ctx.save();
+  ctx.translate(futureNode.x, futureNode.y);
+  ctx.beginPath();
+  ctx.arc(0, 0, 16, 0, Math.PI * 2);
+  ctx.fillStyle = dotProduct <= 0.85 ? 'rgba(244, 63, 94, 0.35)' : 'rgba(251, 191, 36, 0.25)';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = dotProduct <= 0.85 ? '#f43f5e' : '#fbbf24';
+  ctx.stroke();
+
+  if (dotProduct <= 0.85 && gameState === 'RACING') {
+    const turnDirText = crossProduct > 0 ? '우측 급커브 (2초 전)' : '좌측 급커브 (2초 전)';
+    ctx.fillStyle = '#f43f5e';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚠ ' + turnDirText, 0, -26);
+  }
+  ctx.restore();
+
+  // 5. [Spec ③] 2초 주기 삼각함수 장애물 렌더링 & 2초 전 경고 표시
+  for (const obs of obstacles) {
+    const distDiff = obs.dist - currentNode.dist;
+    if (distDiff < -300 || distDiff > 2200) continue;
+
+    const obsNode = getTrackPointAtDist(obs.dist);
+    const offset = TRACK_WIDTH * 0.35 * Math.sin(elapsedTime * Math.PI + obs.phaseOffset);
+    const ox = obsNode.x + obsNode.nx * offset;
+    const oy = obsNode.y + obsNode.ny * offset;
+
+    // 2초 전 접근 시 경고 링 표시
+    if (Math.abs(distDiff - warnDist) < 250 && gameState === 'RACING') {
+      ctx.beginPath();
+      ctx.arc(ox, oy, obs.radius + 18, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('2.0s 후 통과', ox, oy - obs.radius - 24);
+    }
+
+    // 장애물 본체 (회전하는 사각 코어)
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(elapsedTime * 2);
+    ctx.fillStyle = '#f43f5e';
+    ctx.shadowColor = '#f43f5e';
+    ctx.shadowBlur = 14;
+    ctx.fillRect(-obs.radius, -obs.radius, obs.radius * 2, obs.radius * 2);
+    ctx.strokeStyle = '#ffe4e6';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-obs.radius, -obs.radius, obs.radius * 2, obs.radius * 2);
+    ctx.restore();
+  }
+
+  // 6. 파티클 렌더링
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 7. 플레이어 차량 렌더링
+  ctx.save();
+  ctx.translate(car.x, car.y);
+  ctx.rotate(car.angle);
+
+  // 무적 깜빡임
+  if (car.invulnTimer > 0 && Math.floor(car.invulnTimer * 20) % 2 === 0) {
+    ctx.globalAlpha = 0.5;
+  }
+
+  // 부스트 불꽃
+  if (car.boostTimer > 0) {
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.moveTo(-car.height / 2, -6);
+    ctx.lineTo(-car.height / 2 - 22 - Math.random() * 12, 0);
+    ctx.lineTo(-car.height / 2, 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 차체
+  ctx.fillStyle = car.boostTimer > 0 ? '#34d399' : '#38bdf8';
+  ctx.shadowColor = car.boostTimer > 0 ? '#10b981' : '#38bdf8';
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.roundRect(-car.height / 2, -car.width / 2, car.height, car.width, 6);
+  ctx.fill();
+
+  // 전면 유리창 (방향 표시)
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(4, -car.width / 2 + 4, 10, car.width - 8);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+generateInitialTrack();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

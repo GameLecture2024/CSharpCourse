@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>에일리언 모션 감지기 (Lerp & InvLerp 연출)</title>
+<style>
+  body {
+    margin: 0;
+    background-color: #05080a;
+    color: #a0f0c0;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+  .container {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    padding: 20px;
+    background: #0b1116;
+    border: 1px solid #1f333d;
+    border-radius: 12px;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+  }
+  canvas {
+    background-color: #070c0f;
+    border: 2px solid #233842;
+    border-radius: 8px;
+  }
+  .controls {
+    margin-top: 15px;
+    font-size: 14px;
+    color: #6b8e9b;
+    text-align: center;
+  }
+  .btn-download {
+    margin-top: 12px;
+    padding: 8px 16px;
+    background: #143642;
+    color: #70f0b0;
+    border: 1px solid #2b6777;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    transition: 0.2s;
+  }
+  .btn-download:hover {
+    background: #1f5263;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <canvas id="gameCanvas" width="560" height="460"></canvas>
+  <canvas id="radarCanvas" width="260" height="460"></canvas>
+</div>
+
+<div class="controls">
+  이동: <b>W A S D</b> 또는 <b>방향키</b> &nbsp;|&nbsp; 에일리언 위치 리셋: <b>R</b>
+  <br>
+  <button class="btn-download" onclick="downloadSelf()">현재 HTML 파일로 다시 저장</button>
+</div>
+
+<script>
+const gameCanvas = document.getElementById('gameCanvas');
+const gameCtx = gameCanvas.getContext('2d');
+const radarCanvas = document.getElementById('radarCanvas');
+const radarCtx = radarCanvas.getContext('2d');
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * clamp(t, 0, 1);
+}
+
+function ilerp(a, b, v) {
+  if (a === b) return 0;
+  return clamp((v - a) / (b - a), 0, 1);
+}
+
+function lerpColor(c1, c2, t) {
+  const r = Math.round(lerp(c1[0], c2[0], t));
+  const g = Math.round(lerp(c1[1], c2[1], t));
+  const b = Math.round(lerp(c1[2], c2[2], t));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyR') resetAlien();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+const player = {
+  x: 140,
+  y: 230,
+  radius: 14,
+  speed: 190
+};
+
+const alien = {
+  x: 490,
+  y: 230,
+  radius: 16,
+  baseSpeed: 58
+};
+
+function resetAlien() {
+  const angle = Math.random() * Math.PI * 2;
+  alien.x = clamp(player.x + Math.cos(angle) * 380, 30, gameCanvas.width - 30);
+  alien.y = clamp(player.y + Math.sin(angle) * 380, 30, gameCanvas.height - 30);
+}
+
+let smoothedDistance = 350;
+let pulsePhase = 0;
+const MAX_DETECT_DIST = 360;
+const MIN_DETECT_DIST = 45;
+
+const COLOR_SAFE   = [46, 204, 113];
+const COLOR_WARN   = [241, 196, 15];
+const COLOR_DANGER = [231, 76, 60];
+
+let lastTime = performance.now();
+
+function update(dt) {
+  let dx = 0, dy = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.hypot(dx, dy);
+    player.x += (dx / len) * player.speed * dt;
+    player.y += (dy / len) * player.speed * dt;
+  }
+
+  player.x = clamp(player.x, player.radius, gameCanvas.width - player.radius);
+  player.y = clamp(player.y, player.radius, gameCanvas.height - player.radius);
+
+  const toPlayerX = player.x - alien.x;
+  const toPlayerY = player.y - alien.y;
+  const actualDist = Math.hypot(toPlayerX, toPlayerY);
+
+  if (actualDist > player.radius + alien.radius) {
+    alien.x += (toPlayerX / actualDist) * alien.baseSpeed * dt;
+    alien.y += (toPlayerY / actualDist) * alien.baseSpeed * dt;
+  }
+
+  smoothedDistance = lerp(smoothedDistance, actualDist, dt * 6);
+  const dangerLevel = ilerp(MAX_DETECT_DIST, MIN_DETECT_DIST, smoothedDistance);
+
+  const waveSpeed = lerp(1.2, 9.5, dangerLevel);
+  pulsePhase = (pulsePhase + waveSpeed * dt) % 1;
+
+  return { actualDist, dangerLevel };
+}
+
+function getDangerColor(dangerLevel) {
+  if (dangerLevel < 0.5) {
+    return lerpColor(COLOR_SAFE, COLOR_WARN, dangerLevel * 2);
+  } else {
+    return lerpColor(COLOR_WARN, COLOR_DANGER, (dangerLevel - 0.5) * 2);
+  }
+}
+
+function drawGame(dangerLevel, statusColor) {
+  gameCtx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+
+  gameCtx.strokeStyle = '#0f1b22';
+  gameCtx.lineWidth = 1;
+  for (let x = 0; x < gameCanvas.width; x += 40) {
+    gameCtx.beginPath(); gameCtx.moveTo(x, 0); gameCtx.lineTo(x, gameCanvas.height); gameCtx.stroke();
+  }
+  for (let y = 0; y < gameCanvas.height; y += 40) {
+    gameCtx.beginPath(); gameCtx.moveTo(0, y); gameCtx.lineTo(gameCanvas.width, y); gameCtx.stroke();
+  }
+
+  gameCtx.beginPath();
+  gameCtx.arc(player.x, player.y, MAX_DETECT_DIST, 0, Math.PI * 2);
+  gameCtx.strokeStyle = 'rgba(112, 240, 176, 0.08)';
+  gameCtx.setLineDash([5, 5]);
+  gameCtx.stroke();
+  gameCtx.setLineDash([]);
+
+  gameCtx.beginPath();
+  gameCtx.moveTo(player.x, player.y);
+  gameCtx.lineTo(alien.x, alien.y);
+  gameCtx.strokeStyle = statusColor;
+  gameCtx.globalAlpha = 0.35;
+  gameCtx.lineWidth = 1.5;
+  gameCtx.stroke();
+  gameCtx.globalAlpha = 1.0;
+
+  gameCtx.beginPath();
+  gameCtx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+  gameCtx.fillStyle = '#38bdf8';
+  gameCtx.fill();
+  gameCtx.lineWidth = 2;
+  gameCtx.strokeStyle = '#e0f2fe';
+  gameCtx.stroke();
+
+  gameCtx.save();
+  gameCtx.shadowColor = statusColor;
+  gameCtx.shadowBlur = lerp(5, 25, dangerLevel);
+  gameCtx.beginPath();
+  gameCtx.arc(alien.x, alien.y, alien.radius, 0, Math.PI * 2);
+  gameCtx.fillStyle = '#1e1b24';
+  gameCtx.fill();
+  gameCtx.lineWidth = 3;
+  gameCtx.strokeStyle = statusColor;
+  gameCtx.stroke();
+  gameCtx.restore();
+
+  gameCtx.fillStyle = '#6b8e9b';
+  gameCtx.font = '13px Courier New';
+  gameCtx.fillText('TOP-VIEW SECTOR 04', 16, 24);
+}
+
+function drawRadar(actualDist, dangerLevel, statusColor) {
+  const w = radarCanvas.width;
+  const h = radarCanvas.height;
+  radarCtx.clearRect(0, 0, w, h);
+
+  const shakeAmount = lerp(0, 4.5, Math.pow(dangerLevel, 2));
+  const shakeX = (Math.random() - 0.5) * shakeAmount;
+  const shakeY = (Math.random() - 0.5) * shakeAmount;
+
+  radarCtx.save();
+  radarCtx.translate(shakeX, shakeY);
+
+  const cx = w / 2;
+  const cy = 190;
+  const maxR = 105;
+
+  radarCtx.strokeStyle = '#1b2e36';
+  radarCtx.lineWidth = 1;
+  [0.33, 0.66, 1.0].forEach(ratio => {
+    radarCtx.beginPath();
+    radarCtx.arc(cx, cy, maxR * ratio, 0, Math.PI * 2);
+    radarCtx.stroke();
+  });
+
+  const waveCount = 3;
+  for (let i = 0; i < waveCount; i++) {
+    const p = (pulsePhase + i / waveCount) % 1;
+    const radius = lerp(8, maxR, p);
+    const alpha = (1 - p) * lerp(0.4, 0.95, dangerLevel);
+
+    radarCtx.beginPath();
+    radarCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    radarCtx.strokeStyle = statusColor;
+    radarCtx.lineWidth = lerp(1.5, 4.0, dangerLevel) * (1 - p * 0.5);
+    radarCtx.globalAlpha = alpha;
+    radarCtx.stroke();
+  }
+  radarCtx.globalAlpha = 1.0;
+
+  const coreRadius = lerp(6, 14, dangerLevel) + Math.sin(pulsePhase * Math.PI * 2) * 3;
+  radarCtx.beginPath();
+  radarCtx.arc(cx, cy, Math.max(3, coreRadius), 0, Math.PI * 2);
+  radarCtx.fillStyle = statusColor;
+  radarCtx.fill();
+
+  const waveY = 350;
+  const waveWidth = 200;
+  const startX = (w - waveWidth) / 2;
+  const freq = lerp(0.05, 0.25, dangerLevel);
+  const amp = lerp(4, 24, dangerLevel);
+
+  radarCtx.beginPath();
+  for (let x = 0; x <= waveWidth; x += 2) {
+    const offset = Math.sin(x * freq - pulsePhase * Math.PI * 4) * amp;
+    const py = waveY + offset;
+    if (x === 0) radarCtx.moveTo(startX + x, py);
+    else radarCtx.lineTo(startX + x, py);
+  }
+  radarCtx.strokeStyle = statusColor;
+  radarCtx.lineWidth = 2;
+  radarCtx.stroke();
+
+  radarCtx.fillStyle = statusColor;
+  radarCtx.font = 'bold 16px Courier New';
+  radarCtx.textAlign = 'center';
+
+  let statusText = 'CLEAR / SAFE';
+  if (dangerLevel > 0.75) statusText = 'CRITICAL DANGER!';
+  else if (dangerLevel > 0.35) statusText = 'PROXIMITY ALERT';
+
+  radarCtx.fillText(statusText, cx, 42);
+
+  radarCtx.fillStyle = '#8aa8b5';
+  radarCtx.font = '13px Courier New';
+  radarCtx.fillText(`DIST : ${Math.round(actualDist)}m`, cx, 405);
+  radarCtx.fillText(`THREAT(ilerp): ${(dangerLevel * 100).toFixed(0)}%`, cx, 427);
+
+  radarCtx.restore();
+}
+
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.1);
+  lastTime = now;
+
+  const { actualDist, dangerLevel } = update(dt);
+  const statusColor = getDangerColor(dangerLevel);
+
+  drawGame(dangerLevel, statusColor);
+  drawRadar(actualDist, dangerLevel, statusColor);
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+
+function downloadSelf() {
+  const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'alien_detector.html';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D 삼각함수 밤낮 시뮬레이션 미니게임</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body { overflow: hidden; background: #000; font-family: 'Malgun Gothic', sans-serif; color: #fff; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #ui {
+    position: absolute; top: 16px; left: 16px;
+    background: rgba(15, 20, 30, 0.78);
+    backdrop-filter: blur(8px);
+    padding: 16px 20px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    width: 320px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  h1 { font-size: 16px; margin-bottom: 10px; color: #ffd166; }
+  .stat { font-size: 13px; margin: 6px 0; display: flex; justify-content: space-between; }
+  .val { font-weight: bold; font-family: monospace; font-size: 14px; color: #4cc9f0; }
+  .controls { margin-top: 14px; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 12px; }
+  label { display: block; font-size: 12px; margin-bottom: 4px; color: #ccc; }
+  input[type=range] { width: 100%; margin-bottom: 10px; cursor: pointer; }
+  .btn-group { display: flex; gap: 8px; }
+  button {
+    flex: 1; padding: 7px 0; border: none; border-radius: 6px;
+    background: #3a86ff; color: #fff; font-weight: bold; cursor: pointer;
+    font-size: 12px; transition: background 0.2s;
+  }
+  button:hover { background: #2667cc; }
+  button.secondary { background: #495057; }
+  button.secondary:hover { background: #343a40; }
+  #guide {
+    position: absolute; bottom: 16px; left: 16px;
+    background: rgba(15, 20, 30, 0.7); padding: 10px 14px;
+    border-radius: 8px; font-size: 12px; color: #ddd;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .formula-box {
+    margin-top: 10px; padding: 8px; background: rgba(0,0,0,0.45);
+    border-radius: 6px; font-family: monospace; font-size: 11px; color: #a8dadc;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<div id="ui">
+  <h1>3D 삼각함수 밤낮 사이클 데모</h1>
+  <div class="stat"><span>현재 시간 (24h):</span> <span class="val" id="timeText">12:00</span></div>
+  <div class="stat"><span>태양 각도 (θ):</span> <span class="val" id="degText">90.0°</span></div>
+  <div class="stat"><span>태양 고도 sin(θ):</span> <span class="val" id="sinText">1.00</span></div>
+  <div class="stat"><span>상태 / 수집 별:</span> <span class="val" id="stateText">낮 ☀️ | 0 / 8</span></div>
+
+  <div class="formula-box">
+    sun.x = R · cos(θ)<br>
+    sun.y = R · sin(θ)<br>
+    광량 = max(0, sin(θ))
+  </div>
+
+  <div class="controls">
+    <label for="speedSlider">시간 흐름 속도: <span id="speedVal">1.0x</span></label>
+    <input type="range" id="speedSlider" min="0" max="10" step="0.5" value="1">
+    
+    <label for="angleSlider">수동 각도 조절 (θ):</label>
+    <input type="range" id="angleSlider" min="0" max="360" step="1" value="90">
+
+    <div class="btn-group">
+      <button id="toggleBtn">일시정지</button>
+      <button class="secondary" id="resetBtn">별 리셋</button>
+    </div>
+  </div>
+</div>
+
+<div id="guide">
+  <b>조작법:</b> [W/A/S/D] 또는 [방향키] 이동 | [마우스 드래그] 시점 회전 | 밤에만 빛나는 노란 구체(별)를 수집해보세요!
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let width, height;
+function resize() {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// 게임 상태 및 삼각함수 각도 변수 (라디안)
+// θ = 0: 일출(동쪽 지평선), θ = π/2: 정오(천정), θ = π: 일몰(서쪽 지평선), θ = 3π/2: 자정
+let theta = Math.PI / 2; 
+let timeSpeed = 1.0;
+let isPaused = false;
+
+// 플레이어 및 카메라 상태 (순수 3D 투영 엔진)
+const player = { x: 0, y: 1.5, z: 12, yaw: 0, pitch: -0.15, speed: 0.22 };
+const keys = {};
+let isDragging = false, lastMouseX = 0, lastMouseY = 0;
+
+// 3D 월드 오브젝트 (건물/나무/지형)
+const boxes = [
+  { x: -6, y: 0, z: -4, w: 3, h: 5, d: 3, color: [180, 185, 195] },
+  { x: 6, y: 0, z: -6, w: 4, h: 7, d: 4, color: [160, 170, 185] },
+  { x: 0, y: 0, z: -12, w: 5, h: 4, d: 3, color: [200, 175, 160] },
+  { x: -10, y: 0, z: 4, w: 2.5, h: 3.5, d: 2.5, color: [150, 190, 160] },
+  { x: 9, y: 0, z: 3, w: 3, h: 4.5, d: 3, color: [175, 165, 195] },
+  // 가로등 기둥
+  { x: -3, y: 0, z: 0, w: 0.3, h: 3.2, d: 0.3, color: [70, 75, 85], isLamp: true },
+  { x: 3, y: 0, z: -2, w: 0.3, h: 3.2, d: 0.3, color: [70, 75, 85], isLamp: true }
+];
+
+// 수집 아이템 (밤에 더 선명하게 빛나는 별 오브젝트)
+let collectibles = [];
+function spawnCollectibles() {
+  collectibles = [];
+  const coords = [
+    [-6, 1, 2], [6, 1, 0], [0, 1, -6], [-9, 1, -8],
+    [10, 1, -10], [0, 1, 6], [-4, 1, -10], [5, 1, 7]
+  ];
+  for (const [x, y, z] of coords) {
+    collectibles.push({ x, y, z, collected: false, phase: Math.random() * Math.PI * 2 });
+  }
+}
+spawnCollectibles();
+
+// 밤하늘의 고정된 별들
+const bgStars = Array.from({ length: 120 }, () => ({
+  angle: Math.random() * Math.PI * 2,
+  elev: Math.random() * Math.PI * 0.48,
+  size: Math.random() * 1.8 + 0.6
+}));
+
+// 입력 이벤트
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+canvas.addEventListener('mousedown', e => { isDragging = true; lastMouseX = e.clientX; lastMouseY = e.clientY; });
+window.addEventListener('mouseup', () => isDragging = false);
+window.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  player.yaw -= (e.clientX - lastMouseX) * 0.005;
+  player.pitch = Math.max(-0.8, Math.min(0.8, player.pitch - (e.clientY - lastMouseY) * 0.005));
+  lastMouseX = e.clientX; lastMouseY = e.clientY;
+});
+
+// UI 컨트롤 연결
+const speedSlider = document.getElementById('speedSlider');
+const angleSlider = document.getElementById('angleSlider');
+const toggleBtn = document.getElementById('toggleBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+speedSlider.addEventListener('input', e => {
+  timeSpeed = parseFloat(e.target.value);
+  document.getElementById('speedVal').textContent = timeSpeed.toFixed(1) + 'x';
+});
+
+angleSlider.addEventListener('input', e => {
+  const deg = parseFloat(e.target.value);
+  theta = (deg * Math.PI) / 180;
+});
+
+toggleBtn.addEventListener('click', () => {
+  isPaused = !isPaused;
+  toggleBtn.textContent = isPaused ? '재생' : '일시정지';
+});
+
+resetBtn.addEventListener('click', spawnCollectibles);
+
+// 색상 보간 헬퍼 함수
+function lerp(a, b, t) { return a + (b - a) * t; }
+function lerpColor(c1, c2, t) {
+  return [
+    Math.round(lerp(c1[0], c2[0], t)),
+    Math.round(lerp(c1[1], c2[1], t)),
+    Math.round(lerp(c1[2], c2[2], t))
+  ];
+}
+function rgbStr(c, a = 1) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+
+// 3D -> 2D 원근 투영 함수
+function project(x, y, z) {
+  // 카메라 기준 상대 좌표
+  let dx = x - player.x;
+  let dy = y - player.y;
+  let dz = z - player.z;
+
+  // Yaw 회전 (Y축)
+  const cosY = Math.cos(-player.yaw), sinY = Math.sin(-player.yaw);
+  let rx = dx * cosY - dz * sinY;
+  let rz = dx * sinY + dz * cosY;
+
+  // Pitch 회전 (X축)
+  const cosP = Math.cos(-player.pitch), sinP = Math.sin(-player.pitch);
+  let ry = dy * cosP - rz * sinP;
+  let finalZ = dy * sinP + rz * cosP;
+
+  if (finalZ <= 0.1) return null; // 카메라 뒤편 클리핑
+  const fov = Math.min(width, height) * 0.85;
+  return {
+    x: width / 2 + (rx / finalZ) * fov,
+    y: height / 2 - (ry / finalZ) * fov,
+    z: finalZ,
+    scale: fov / finalZ
+  };
+}
+
+// 3D 직육면체 면 생성 및 조명 계산
+function drawBox(box, sunDir, lightIntensity, ambientColor) {
+  const hw = box.w / 2, hd = box.d / 2;
+  const v = [
+    { x: box.x - hw, y: box.y,         z: box.z - hd }, // 0
+    { x: box.x + hw, y: box.y,         z: box.z - hd }, // 1
+    { x: box.x + hw, y: box.y + box.h, z: box.z - hd }, // 2
+    { x: box.x - hw, y: box.y + box.h, z: box.z - hd }, // 3
+    { x: box.x - hw, y: box.y,         z: box.z + hd }, // 4
+    { x: box.x + hw, y: box.y,         z: box.z + hd }, // 5
+    { x: box.x + hw, y: box.y + box.h, z: box.z + hd }, // 6
+    { x: box.x - hw, y: box.y + box.h, z: box.z + hd }  // 7
+  ];
+
+  const faces = [
+    { idx: [4, 5, 6, 7], normal: [0, 0, 1] },   // 앞면
+    { idx: [1, 0, 3, 2], normal: [0, 0, -1] },  // 뒷면
+    { idx: [0, 4, 7, 3], normal: [-1, 0, 0] },  // 왼쪽면
+    { idx: [5, 1, 2, 6], normal: [1, 0, 0] },   // 오른쪽면
+    { idx: [3, 7, 6, 2], normal: [0, 1, 0] }    // 윗면
+  ];
+
+  const renderFaces = [];
+  for (const f of faces) {
+    const pts = f.idx.map(i => project(v[i].x, v[i].y, v[i].z));
+    if (pts.some(p => p === null)) continue;
+
+    // 백페이스 컬링 (2D 외적)
+    const cross = (pts[1].x - pts[0].x) * (pts[2].y - pts[0].y) - (pts[1].y - pts[0].y) * (pts[2].x - pts[0].x);
+    if (cross >= 0) continue;
+
+    // 법선 벡터와 태양 방향 벡터의 내적(Dot Product)으로 3D 음영 계산
+    const dot = Math.max(0, f.normal[0] * sunDir.x + f.normal[1] * sunDir.y + f.normal[2] * sunDir.z);
+    const diffuse = dot * lightIntensity * 0.85;
+
+    const r = Math.min(255, Math.round(box.color[0] * (ambientColor[0] / 255 + diffuse)));
+    const g = Math.min(255, Math.round(box.color[1] * (ambientColor[1] / 255 + diffuse)));
+    const b = Math.min(255, Math.round(box.color[2] * (ambientColor[2] / 255 + diffuse)));
+
+    const avgZ = pts.reduce((sum, p) => sum + p.z, 0) / 4;
+    renderFaces.push({ pts, color: `rgb(${r},${g},${b})`, z: avgZ });
+  }
+  return renderFaces;
+}
+
+function update(dt) {
+  // 1. 시간에 따른 삼각함수 각도(θ) 업데이트
+  if (!isPaused) {
+    theta += dt * 0.25 * timeSpeed;
+    if (theta >= Math.PI * 2) theta -= Math.PI * 2;
+    angleSlider.value = Math.round((theta * 180) / Math.PI);
+  }
+
+  // 2. 플레이어 이동 처리
+  const forwardX = -Math.sin(player.yaw);
+  const forwardZ = -Math.cos(player.yaw);
+  const rightX = Math.cos(player.yaw);
+  const rightZ = -Math.sin(player.yaw);
+
+  if (keys['KeyW'] || keys['ArrowUp'])    { player.x += forwardX * player.speed; player.z += forwardZ * player.speed; }
+  if (keys['KeyS'] || keys['ArrowDown'])  { player.x -= forwardX * player.speed; player.z -= forwardZ * player.speed; }
+  if (keys['KeyA'] || keys['ArrowLeft'])  { player.x -= rightX * player.speed;   player.z -= rightZ * player.speed; }
+  if (keys['KeyD'] || keys['ArrowRight']) { player.x += rightX * player.speed;   player.z += rightZ * player.speed; }
+
+  // 맵 경계 제한
+  player.x = Math.max(-18, Math.min(18, player.x));
+  player.z = Math.max(-18, Math.min(18, player.z));
+
+  // 별 수집 판정
+  for (const item of collectibles) {
+    if (!item.collected) {
+      const dist = Math.hypot(player.x - item.x, player.z - item.z);
+      if (dist < 1.3) item.collected = true;
+    }
+  }
+}
+
+function render(time) {
+  // === 핵심 삼각함수 치환 로직 ===
+  // sin(θ): 태양의 높이 (-1: 자정, 0: 일출/일몰, +1: 정오)
+  // cos(θ): 태양의 수평 위치 (+1: 동쪽, 0: 정중앙, -1: 서쪽)
+  const sinT = Math.sin(theta);
+  const cosT = Math.cos(theta);
+
+  // 태양의 3D 방향 벡터 (정규화)
+  const sunDir = { x: cosT, y: sinT, z: -0.35 };
+  const len = Math.hypot(sunDir.x, sunDir.y, sunDir.z);
+  sunDir.x /= len; sunDir.y /= len; sunDir.z /= len;
+
+  // 고도에 따른 하늘 색상 및 환경광(Ambient) 보간
+  const skyNight = [10, 15, 35];
+  const skyDawn  = [235, 115, 75];
+  const skyDay   = [95, 175, 245];
+
+  let skyTop, skyHorizon, ambientColor, lightIntensity;
+
+  if (sinT >= 0) {
+    // 낮 구간 (0 <= sinT <= 1): 노을색 -> 푸른 낮 하늘색으로 보간
+    const t = Math.pow(sinT, 0.55);
+    skyTop = lerpColor([45, 65, 115], [40, 125, 225], t);
+    skyHorizon = lerpColor(skyDawn, skyDay, t);
+    ambientColor = lerpColor([90, 75, 85], [130, 140, 155], t);
+    lightIntensity = sinT;
+  } else {
+    // 밤 구간 (-1 <= sinT < 0): 노을 잔광 -> 깊은 밤하늘로 보간
+    const t = Math.min(1, Math.abs(sinT) * 2.5);
+    skyTop = lerpColor([45, 65, 115], [5, 8, 20], t);
+    skyHorizon = lerpColor(skyDawn, skyNight, t);
+    ambientColor = lerpColor([90, 75, 85], [35, 42, 65], t);
+    lightIntensity = 0;
+  }
+
+  // 1. 하늘 그라데이션 렌더링
+  const horizonY = height / 2 + Math.tan(player.pitch) * Math.min(width, height) * 0.85;
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(10, horizonY));
+  skyGrad.addColorStop(0, rgbStr(skyTop));
+  skyGrad.addColorStop(1, rgbStr(skyHorizon));
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // 2. 밤하늘 별 렌더링 (sinT가 낮아질수록 투명도 증가)
+  const starAlpha = Math.max(0, Math.min(1, (-sinT + 0.15) * 1.4));
+  if (starAlpha > 0.01) {
+    ctx.fillStyle = `rgba(255, 255, 240, ${starAlpha})`;
+    for (const s of bgStars) {
+      const sx = Math.cos(s.angle) * Math.cos(s.elev) * 100 + player.x;
+      const sy = Math.sin(s.elev) * 100 + player.y;
+      const sz = Math.sin(s.angle) * Math.cos(s.elev) * 100 + player.z;
+      const p = project(sx, sy, sz);
+      if (p && p.y < horizonY) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // 3. 태양 및 달 렌더링 (삼각함수 궤도)
+  const orbitR = 90;
+  // 태양 위치: (R*cos(θ), R*sin(θ))
+  const sunPos = project(player.x + cosT * orbitR, player.y + sinT * orbitR, player.z - 40);
+  if (sunPos && sinT > -0.2) {
+    const grad = ctx.createRadialGradient(sunPos.x, sunPos.y, 4, sunPos.x, sunPos.y, 42);
+    grad.addColorStop(0, 'rgba(255, 250, 210, 1)');
+    grad.addColorStop(0.3, 'rgba(255, 200, 80, 0.8)');
+    grad.addColorStop(1, 'rgba(255, 140, 40, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(sunPos.x, sunPos.y, 42, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 달 위치: 태양의 정반대 각도 (θ + π) -> (-R*cos(θ), -R*sin(θ))
+  const moonPos = project(player.x - cosT * orbitR, player.y - sinT * orbitR, player.z - 40);
+  if (moonPos && -sinT > -0.2) {
+    const grad = ctx.createRadialGradient(moonPos.x, moonPos.y, 3, moonPos.x, moonPos.y, 32);
+    grad.addColorStop(0, 'rgba(230, 240, 255, 0.95)');
+    grad.addColorStop(0.4, 'rgba(160, 195, 255, 0.4)');
+    grad.addColorStop(1, 'rgba(100, 150, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(moonPos.x, moonPos.y, 32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 4. 3D 바닥 그리드 렌더링
+  const groundBase = lerpColor([20, 35, 25], [65, 135, 75], Math.max(0, sinT));
+  ctx.fillStyle = rgbStr(groundBase);
+  ctx.fillRect(0, Math.max(0, horizonY), width, height);
+
+  ctx.strokeStyle = `rgba(255, 255, 255, ${0.08 + Math.max(0, sinT) * 0.1})`;
+  ctx.lineWidth = 1;
+  for (let i = -20; i <= 20; i += 2) {
+    const p1 = project(i, 0, -20), p2 = project(i, 0, 20);
+    if (p1 && p2) { ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); }
+    const p3 = project(-20, 0, i), p4 = project(20, 0, i);
+    if (p3 && p4) { ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.stroke(); }
+  }
+
+  // 5. 3D 오브젝트(건물, 가로등, 수집 별) 거리순 정렬 및 렌더링
+  let allFaces = [];
+  for (const b of boxes) {
+    allFaces = allFaces.concat(drawBox(b, sunDir, lightIntensity, ambientColor));
+  }
+  allFaces.sort((a, b) => b.z - a.z);
+
+  for (const f of allFaces) {
+    ctx.fillStyle = f.color;
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.moveTo(f.pts[0].x, f.pts[0].y);
+    for (let i = 1; i < f.pts.length; i++) ctx.lineTo(f.pts[i].x, f.pts[i].y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // 밤이 되면 켜지는 가로등 불빛 연출 (sinT < 0.1 일 때 점등)
+  const lampGlow = Math.max(0, Math.min(1, (0.1 - sinT) * 3));
+  if (lampGlow > 0.01) {
+    for (const b of boxes) {
+      if (!b.isLamp) continue;
+      const lp = project(b.x, b.h + 0.2, b.z);
+      if (lp) {
+        const r = Math.max(6, lp.scale * 0.8);
+        const g = ctx.createRadialGradient(lp.x, lp.y, 1, lp.x, lp.y, r);
+        g.addColorStop(0, `rgba(255, 240, 150, ${lampGlow})`);
+        g.addColorStop(1, 'rgba(255, 190, 50, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(lp.x, lp.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // 수집 가능한 별 오브젝트 렌더링
+  let collectedCount = 0;
+  for (const item of collectibles) {
+    if (item.collected) { collectedCount++; continue; }
+    const bobY = item.y + Math.sin(time * 0.004 + item.phase) * 0.25;
+    const p = project(item.x, bobY, item.z);
+    if (p) {
+      const radius = Math.max(4, p.scale * 0.35);
+      // 밤일수록 빛 번짐(Glow) 효과 극대화
+      const glowRadius = radius * (1.8 + lampGlow * 1.5);
+      const grad = ctx.createRadialGradient(p.x, p.y, radius * 0.2, p.x, p.y, glowRadius);
+      grad.addColorStop(0, '#fff');
+      grad.addColorStop(0.4, '#ffd166');
+      grad.addColorStop(1, 'rgba(255, 209, 102, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 6. UI 수치 업데이트 (각도 θ -> 24시간제 변환)
+  // θ = 0 rad -> 06:00 (일출), θ = π/2 -> 12:00 (정오), θ = π -> 18:00 (일몰), θ = 3π/2 -> 00:00 (자정)
+  const deg = ((theta * 180) / Math.PI) % 360;
+  let totalHours = (6 + (deg / 360) * 24) % 24;
+  const hh = String(Math.floor(totalHours)).padStart(2, '0');
+  const mm = String(Math.floor((totalHours % 1) * 60)).padStart(2, '0');
+
+  document.getElementById('timeText').textContent = `${hh}:${mm}`;
+  document.getElementById('degText').textContent = `${deg.toFixed(1)}°`;
+  document.getElementById('sinText').textContent = sinT.toFixed(2);
+  const phaseLabel = sinT > 0.15 ? '낮 ☀️' : (sinT > -0.15 ? '노을/여명 🌅' : '밤 🌙');
+  document.getElementById('stateText').textContent = `${phaseLabel} | ${collectedCount} / ${collectibles.length}`;
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = (now - lastTime) / 1000;
+  lastTime = now;
+  update(dt);
+  render(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

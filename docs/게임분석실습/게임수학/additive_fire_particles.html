@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>가산 블렌딩 파티클 불꽃 연출</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #050508;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #fff;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        .controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(15, 15, 22, 0.75);
+            backdrop-filter: blur(8px);
+            padding: 16px 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 140, 50, 0.25);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 10;
+            width: 260px;
+        }
+        .controls h2 {
+            font-size: 15px;
+            font-weight: 600;
+            color: #ff9d42;
+            margin-bottom: 4px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 12px;
+            color: #ccc;
+        }
+        .control-group label {
+            display: flex;
+            justify-content: space-between;
+        }
+        input[type="range"] {
+            accent-color: #ff7b00;
+            cursor: pointer;
+        }
+        .hint {
+            font-size: 11px;
+            color: #888;
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <h2>불꽃 파티클 컨트롤</h2>
+        <div class="control-group">
+            <label><span>생성량 (Emission)</span><span id="val-count">12</span></label>
+            <input type="range" id="param-count" min="1" max="30" value="12">
+        </div>
+        <div class="control-group">
+            <label><span>상승 속도 (Speed)</span><span id="val-speed">3.5</span></label>
+            <input type="range" id="param-speed" min="1" max="8" step="0.5" value="3.5">
+        </div>
+        <div class="control-group">
+            <label><span>파티클 크기 (Size)</span><span id="val-size">45</span></label>
+            <input type="range" id="param-size" min="15" max="90" value="45">
+        </div>
+        <div class="control-group">
+            <label><span>난류/흔들림 (Turbulence)</span><span id="val-turb">1.2</span></label>
+            <input type="range" id="param-turb" min="0" max="3" step="0.1" value="1.2">
+        </div>
+        <p class="hint">마우스를 움직이거나 클릭하여 불꽃 위치를 조절할 수 있습니다.</p>
+    </div>
+
+    <canvas id="fireCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('fireCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        // 설정값
+        const config = {
+            emissionRate: 12,
+            baseSpeed: 3.5,
+            baseSize: 45,
+            turbulence: 1.2
+        };
+
+        // UI 바인딩
+        const bindSlider = (id, valId, key) => {
+            const el = document.getElementById(id);
+            const valEl = document.getElementById(valId);
+            el.addEventListener('input', (e) => {
+                config[key] = parseFloat(e.target.value);
+                valEl.textContent = config[key];
+            });
+        };
+        bindSlider('param-count', 'val-count', 'emissionRate');
+        bindSlider('param-speed', 'val-speed', 'baseSpeed');
+        bindSlider('param-size', 'val-size', 'baseSize');
+        bindSlider('param-turb', 'val-turb', 'turbulence');
+
+        // 발화점 위치 (기본값: 화면 하단 중앙)
+        const emitter = {
+            x: width / 2,
+            y: height * 0.78,
+            isDragging: false
+        };
+
+        canvas.addEventListener('pointerdown', (e) => {
+            emitter.isDragging = true;
+            emitter.x = e.clientX;
+            emitter.y = e.clientY;
+        });
+        window.addEventListener('pointermove', (e) => {
+            if (emitter.isDragging) {
+                emitter.x = e.clientX;
+                emitter.y = e.clientY;
+            }
+        });
+        window.addEventListener('pointerup', () => {
+            emitter.isDragging = false;
+        });
+
+        // 오프스크린 캔버스로 부드러운 방사형 그라데이션 파티클 스프라이트 미리 생성 (성능 최적화)
+        const spriteSize = 128;
+        const spriteCanvas = document.createElement('canvas');
+        spriteCanvas.width = spriteSize;
+        spriteCanvas.height = spriteSize;
+        const sCtx = spriteCanvas.getContext('2d');
+
+        const half = spriteSize / 2;
+        const grad = sCtx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0.0, 'rgba(255, 255, 240, 1.0)');
+        grad.addColorStop(0.25, 'rgba(255, 190, 60, 0.85)');
+        grad.addColorStop(0.55, 'rgba(255, 75, 10, 0.35)');
+        grad.addColorStop(1.0, 'rgba(180, 10, 0, 0.0)');
+        sCtx.fillStyle = grad;
+        sCtx.fillRect(0, 0, spriteSize, spriteSize);
+
+        class Particle {
+            constructor(x, y) {
+                this.reset(x, y);
+            }
+
+            reset(x, y) {
+                const spread = 24;
+                this.x = x + (Math.random() - 0.5) * spread;
+                this.y = y + (Math.random() - 0.5) * 10;
+                this.vx = (Math.random() - 0.5) * 1.2;
+                this.vy = -(config.baseSpeed * (0.7 + Math.random() * 0.6));
+                this.life = 0;
+                this.maxLife = 45 + Math.random() * 35;
+                this.size = config.baseSize * (0.7 + Math.random() * 0.6);
+                this.noiseOffset = Math.random() * 100;
+            }
+
+            update(time) {
+                this.life++;
+                const progress = this.life / this.maxLife;
+
+                // 수평 흔들림 (사인파 기반 난류)
+                const wave = Math.sin(time * 0.005 + this.noiseOffset + this.y * 0.02) * config.turbulence;
+                this.x += this.vx + wave * 0.6;
+                this.y += this.vy;
+
+                // 위로 올라갈수록 안쪽으로 모이는 대류 효과
+                this.vx *= 0.98;
+                this.vy *= 0.992;
+
+                // 수명에 따른 크기 감소
+                this.currentSize = this.size * (1 - progress * 0.75);
+                this.alpha = Math.sin(progress * Math.PI); // 부드럽게 나타나고 사라짐
+            }
+
+            draw(ctx) {
+                if (this.currentSize <= 0.5 || this.alpha <= 0.01) return;
+                ctx.globalAlpha = this.alpha * 0.85;
+                const drawSize = this.currentSize * 2;
+                ctx.drawImage(
+                    spriteCanvas,
+                    this.x - this.currentSize,
+                    this.y - this.currentSize,
+                    drawSize,
+                    drawSize
+                );
+            }
+        }
+
+        const particles = [];
+        const maxParticles = 1200;
+
+        function animate(time) {
+            // 1. 기본 블렌딩으로 배경 어둡게 덮기 (잔상 조절)
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1.0;
+            ctx.fillStyle = '#050508';
+            ctx.fillRect(0, 0, width, height);
+
+            // 2. 가산 블렌딩(Additive Blending) 적용: 겹칠수록 밝은 흰색/노란색 코어 형성
+            ctx.globalCompositeOperation = 'lighter';
+
+            // 새 파티클 방출
+            for (let i = 0; i < config.emissionRate; i++) {
+                if (particles.length < maxParticles) {
+                    particles.push(new Particle(emitter.x, emitter.y));
+                }
+            }
+
+            // 파티클 업데이트 및 렌더링
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.update(time);
+                if (p.life >= p.maxLife) {
+                    particles.splice(i, 1);
+                } else {
+                    p.draw(ctx);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>

@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3차 베지어 곡선 다중 록온 미사일 연출</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+  body {
+    background-color: #070b14;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  #ui-panel {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    background: rgba(13, 20, 36, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 10px;
+    padding: 16px;
+    width: 290px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  }
+  #ui-panel h1 {
+    font-size: 16px;
+    font-weight: 700;
+    color: #38bdf8;
+    margin-bottom: 6px;
+    letter-spacing: -0.3px;
+  }
+  #ui-panel p.desc {
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.45;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .control-group {
+    margin-bottom: 12px;
+  }
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 4px;
+    color: #cbd5e1;
+  }
+  .control-header span.val {
+    color: #38bdf8;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #38bdf8;
+    cursor: pointer;
+  }
+  .checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #cbd5e1;
+    margin-top: 8px;
+    cursor: pointer;
+  }
+  .checkbox-group input {
+    accent-color: #38bdf8;
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  button {
+    flex: 1;
+    padding: 8px 10px;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    background: rgba(56, 189, 248, 0.15);
+    color: #38bdf8;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover {
+    background: rgba(56, 189, 248, 0.3);
+    color: #ffffff;
+  }
+  button.fire-btn {
+    border-color: rgba(244, 63, 94, 0.6);
+    background: rgba(244, 63, 94, 0.2);
+    color: #fb7185;
+  }
+  button.fire-btn:hover {
+    background: rgba(244, 63, 94, 0.4);
+    color: #ffffff;
+  }
+  #hud-bottom {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(13, 20, 36, 0.8);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    color: #e2e8f0;
+    pointer-events: none;
+    display: flex;
+    gap: 16px;
+  }
+  #hud-bottom strong {
+    color: #fb7185;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div id="ui-panel">
+  <h1>3차 베지어 다중 록온 미사일</h1>
+  <p class="desc">
+    표적 위에 마우스를 스쳐 <strong>다중 록온</strong> 후,<br>
+    <strong>클릭</strong> 또는 <strong>Space</strong> 키로 일제 사격하세요.
+  </p>
+
+  <div class="control-group">
+    <div class="control-header">
+      <span>최대 동시 록온 수</span>
+      <span class="val" id="val-maxlock">16</span>
+    </div>
+    <input type="range" id="inp-maxlock" min="4" max="36" value="16">
+  </div>
+
+  <div class="control-group">
+    <div class="control-header">
+      <span>사출 확산 반경 (P1 제어점)</span>
+      <span class="val" id="val-spread">260</span>
+    </div>
+    <input type="range" id="inp-spread" min="80" max="500" value="260">
+  </div>
+
+  <div class="control-group">
+    <div class="control-header">
+      <span>미사일 비행 속도</span>
+      <span class="val" id="val-speed">1.15</span>
+    </div>
+    <input type="range" id="inp-speed" min="0.4" max="2.5" step="0.05" value="1.15">
+  </div>
+
+  <label class="checkbox-group">
+    <input type="checkbox" id="chk-bezier">
+    <span>베지어 제어점(P1, P2) 및 안내선 표시</span>
+  </label>
+
+  <label class="checkbox-group">
+    <input type="checkbox" id="chk-autolock" checked>
+    <span>마우스 호버 자동 다중 록온</span>
+  </label>
+
+  <div class="btn-row">
+    <button id="btn-autolock-all">전체 자동 록온</button>
+    <button id="btn-fire" class="fire-btn">일제 발사 (Space)</button>
+  </div>
+</div>
+
+<div id="hud-bottom">
+  <span>록온 대기: <strong id="hud-locked">0</strong> / <span id="hud-max">16</span></span>
+  <span>비행 중 미사일: <strong id="hud-active" style="color:#38bdf8;">0</strong></span>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let width = canvas.width = window.innerWidth;
+let height = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+  launcher.x = width / 2;
+  launcher.y = height - 60;
+});
+
+// 설정 파라미터
+const config = {
+  maxLocks: 16,
+  spread: 260,
+  speed: 1.15,
+  showBezier: false,
+  autoHoverLock: true
+};
+
+// UI 바인딩
+const inpMaxLock = document.getElementById('inp-maxlock');
+const inpSpread = document.getElementById('inp-spread');
+const inpSpeed = document.getElementById('inp-speed');
+const chkBezier = document.getElementById('chk-bezier');
+const chkAutoLock = document.getElementById('chk-autolock');
+
+inpMaxLock.addEventListener('input', e => {
+  config.maxLocks = parseInt(e.target.value, 10);
+  document.getElementById('val-maxlock').textContent = config.maxLocks;
+  document.getElementById('hud-max').textContent = config.maxLocks;
+});
+inpSpread.addEventListener('input', e => {
+  config.spread = parseInt(e.target.value, 10);
+  document.getElementById('val-spread').textContent = config.spread;
+});
+inpSpeed.addEventListener('input', e => {
+  config.speed = parseFloat(e.target.value);
+  document.getElementById('val-speed').textContent = config.speed.toFixed(2);
+});
+chkBezier.addEventListener('change', e => {
+  config.showBezier = e.target.checked;
+});
+chkAutoLock.addEventListener('change', e => {
+  config.autoHoverLock = e.target.checked;
+});
+
+// 발사대(기체) 위치
+const launcher = {
+  x: width / 2,
+  y: height - 60
+};
+
+// 마우스 상태
+const mouse = { x: width / 2, y: height / 2 };
+
+// 표적 클래스
+class Target {
+  constructor(id) {
+    this.id = id;
+    this.radius = 22;
+    this.reset();
+  }
+  reset() {
+    this.x = Math.random() * (width - 200) + 100;
+    this.y = Math.random() * (height * 0.55) + 80;
+    const angle = Math.random() * Math.PI * 2;
+    const spd = 1.4 + Math.random() * 1.8;
+    this.vx = Math.cos(angle) * spd;
+    this.vy = Math.sin(angle) * spd;
+    this.hitFlash = 0;
+    this.lockCount = 0;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+
+    const margin = 70;
+    const maxY = height - 180;
+    if (this.x < margin) { this.x = margin; this.vx *= -1; }
+    if (this.x > width - margin) { this.x = width - margin; this.vx *= -1; }
+    if (this.y < margin) { this.y = margin; this.vy *= -1; }
+    if (this.y > maxY) { this.y = maxY; this.vy *= -1; }
+
+    if (this.hitFlash > 0) this.hitFlash -= 0.06;
+  }
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    // 피격 시 붉은 플래시
+    if (this.hitFlash > 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius + 12 * this.hitFlash, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(244, 63, 94, ${this.hitFlash * 0.6})`;
+      ctx.fill();
+    }
+
+    // 드론 외형
+    ctx.strokeStyle = this.lockCount > 0 ? '#fb7185' : '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.fill();
+
+    // 코어
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fillStyle = this.lockCount > 0 ? '#f43f5e' : '#38bdf8';
+    ctx.fill();
+
+    // 회전 록온 레티클
+    if (this.lockCount > 0) {
+      const time = performance.now() * 0.003;
+      for (let i = 0; i < this.lockCount; i++) {
+        ctx.save();
+        ctx.rotate(time + (i * Math.PI) / 4);
+        const size = this.radius + 8 + i * 4;
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-size, -size, size * 2, size * 2);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#fb7185';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`LOCK x${this.lockCount}`, this.radius + 14, -this.radius);
+    }
+
+    ctx.restore();
+  }
+}
+
+// 3차 베지어 곡선 계산 함수
+function getCubicBezierPoint(t, p0, p1, p2, p3) {
+  const u = 1 - t;
+  const tt = t * t;
+  const uu = u * u;
+  const uuu = uu * u;
+  const ttt = tt * t;
+
+  return {
+    x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
+    y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y
+  };
+}
+
+// 미사일 클래스
+class Missile {
+  constructor(startX, startY, target, index, totalInSalvo) {
+    this.p0 = { x: startX, y: startY };
+    this.target = target;
+    this.t = 0;
+    this.angle = -Math.PI / 2;
+    this.trail = [];
+    this.alive = true;
+
+    // 부채꼴 확산을 위한 각도 오프셋 계산
+    const ratio = totalInSalvo > 1 ? (index / (totalInSalvo - 1)) - 0.5 : 0;
+    const side = ratio >= 0 ? 1 : -1;
+    const spreadFactor = Math.abs(ratio) * 2 + 0.25;
+
+    // P1: 발사대 좌우로 크게 퍼지는 제어점
+    const ejectAngle = -Math.PI / 2 + ratio * Math.PI * 0.85;
+    const p1Dist = config.spread * (0.7 + Math.random() * 0.5);
+    this.p1 = {
+      x: this.p0.x + Math.cos(ejectAngle) * p1Dist * 1.4,
+      y: this.p0.y + Math.sin(ejectAngle) * p1Dist * 0.8
+    };
+
+    // P2: 목표 상공 또는 측면에서 급선회 진입하는 제어점
+    const p2Angle = ejectAngle + side * (Math.PI * 0.35);
+    const p2Dist = config.spread * (0.9 + Math.random() * 0.6);
+    this.p2 = {
+      x: this.target.x + Math.cos(p2Angle) * p2Dist * spreadFactor,
+      y: this.target.y - Math.abs(Math.sin(p2Angle)) * p2Dist - 60
+    };
+
+    this.x = startX;
+    this.y = startY;
+  }
+
+  update(dt) {
+    if (!this.alive) return;
+
+    // 초반 사출 가속 후 고속 돌입하는 이징(Easing) 속도감
+    const dynamicSpeed = config.speed * (0.65 + this.t * 0.9);
+    this.t += dt * dynamicSpeed;
+
+    if (this.t >= 1) {
+      this.t = 1;
+      this.alive = false;
+      this.target.hitFlash = 1.0;
+      spawnExplosion(this.target.x, this.target.y);
+      return;
+    }
+
+    // P3는 실시간 이동하는 표적의 현재 좌표
+    const p3 = { x: this.target.x, y: this.target.y };
+    const nextPos = getCubicBezierPoint(this.t, this.p0, this.p1, this.p2, p3);
+
+    const dx = nextPos.x - this.x;
+    const dy = nextPos.y - this.y;
+    if (dx !== 0 || dy !== 0) {
+      this.angle = Math.atan2(dy, dx);
+    }
+
+    this.x = nextPos.x;
+    this.y = nextPos.y;
+
+    this.trail.push({ x: this.x, y: this.y, alpha: 1.0 });
+    if (this.trail.length > 38) {
+      this.trail.shift();
+    }
+  }
+
+  draw() {
+    // 디버그 모드: 베지어 제어점 및 곡선 가이드 표시
+    if (config.showBezier && this.alive) {
+      const p3 = { x: this.target.x, y: this.target.y };
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(this.p0.x, this.p0.y);
+      ctx.lineTo(this.p1.x, this.p1.y);
+      ctx.lineTo(this.p2.x, this.p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.arc(this.p1.x, this.p1.y, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#a855f7';
+      ctx.beginPath(); ctx.arc(this.p2.x, this.p2.y, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // 연기 궤적(Trail) 그리기
+    if (this.trail.length > 1) {
+      for (let i = 1; i < this.trail.length; i++) {
+        const pt0 = this.trail[i - 1];
+        const pt1 = this.trail[i];
+        const ratio = i / this.trail.length;
+        ctx.beginPath();
+        ctx.moveTo(pt0.x, pt0.y);
+        ctx.lineTo(pt1.x, pt1.y);
+        ctx.strokeStyle = `rgba(186, 230, 253, ${ratio * 0.75})`;
+        ctx.lineWidth = ratio * 3.5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    }
+
+    // 미사일 탄두 그리기
+    if (this.alive) {
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(this.angle);
+
+      // 추진 불꽃
+      ctx.beginPath();
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(-16 - Math.random() * 6, -3);
+      ctx.lineTo(-16 - Math.random() * 6, 3);
+      ctx.closePath();
+      ctx.fillStyle = '#fb923c';
+      ctx.fill();
+
+      // 미사일 동체
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(-6, -3);
+      ctx.lineTo(-6, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+}
+
+// 폭발 파티클
+const particles = [];
+function spawnExplosion(x, y) {
+  for (let i = 0; i < 18; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 1.5 + Math.random() * 4.5;
+    particles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      life: 1.0,
+      decay: 0.03 + Math.random() * 0.03,
+      size: 2 + Math.random() * 3.5,
+      color: Math.random() > 0.4 ? '#fb7185' : '#facc15'
+    });
+  }
+}
+
+// 오브젝트 초기화
+const targets = [];
+for (let i = 0; i < 6; i++) {
+  targets.push(new Target(i));
+}
+
+let lockedQueue = [];
+let missiles = [];
+let lastLockTime = 0;
+
+function addLock(target) {
+  if (lockedQueue.length >= config.maxLocks) return;
+  lockedQueue.push(target);
+  target.lockCount++;
+  updateHUD();
+}
+
+function fireMissiles() {
+  if (lockedQueue.length === 0) return;
+
+  const total = lockedQueue.length;
+  lockedQueue.forEach((target, idx) => {
+    // 약간씩 시차를 두고 발사되는 연출
+    setTimeout(() => {
+      missiles.push(new Missile(launcher.x, launcher.y, target, idx, total));
+      target.lockCount = Math.max(0, target.lockCount - 1);
+      updateHUD();
+    }, idx * 28);
+  });
+
+  lockedQueue = [];
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('hud-locked').textContent = lockedQueue.length;
+  document.getElementById('hud-active').textContent = missiles.filter(m => m.alive).length;
+}
+
+// 입력 이벤트
+canvas.addEventListener('mousemove', e => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+
+  if (!config.autoHoverLock) return;
+  const now = performance.now();
+  if (now - lastLockTime < 90) return;
+
+  for (const t of targets) {
+    const dist = Math.hypot(mouse.x - t.x, mouse.y - t.y);
+    if (dist < t.radius + 32) {
+      addLock(t);
+      lastLockTime = now;
+      break;
+    }
+  }
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button === 0) {
+    // 클릭 지점 근처 표적이 있으면 1회 추가 록온 후 발사
+    for (const t of targets) {
+      const dist = Math.hypot(e.clientX - t.x, e.clientY - t.y);
+      if (dist < t.radius + 40 && lockedQueue.length < config.maxLocks) {
+        addLock(t);
+      }
+    }
+    fireMissiles();
+  }
+});
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    fireMissiles();
+  }
+});
+
+document.getElementById('btn-fire').addEventListener('click', fireMissiles);
+document.getElementById('btn-autolock-all').addEventListener('click', () => {
+  let idx = 0;
+  while (lockedQueue.length < config.maxLocks) {
+    addLock(targets[idx % targets.length]);
+    idx++;
+  }
+});
+
+// 배경 그리드 그리기
+function drawGrid() {
+  ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+  ctx.lineWidth = 1;
+  const step = 60;
+  for (let x = 0; x < width; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y < height; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+}
+
+// 발사대(플레이어 기체) 그리기
+function drawLauncher() {
+  ctx.save();
+  ctx.translate(launcher.x, launcher.y);
+
+  // 기체 실루엣
+  ctx.fillStyle = '#0f172a';
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -24);
+  ctx.lineTo(26, 16);
+  ctx.lineTo(8, 12);
+  ctx.lineTo(0, 20);
+  ctx.lineTo(-8, 12);
+  ctx.lineTo(-26, 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 미사일 포드 표시
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(-16, 2, 6, 8);
+  ctx.fillRect(10, 2, 6, 8);
+
+  ctx.restore();
+}
+
+// 메인 애니메이션 루프
+let lastTime = performance.now();
+function animate(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  // 잔상 효과를 위한 반투명 클리어
+  ctx.fillStyle = 'rgba(7, 11, 20, 0.85)';
+  ctx.fillRect(0, 0, width, height);
+
+  drawGrid();
+
+  // 표적 업데이트 및 그리기
+  for (const t of targets) {
+    t.update();
+    t.draw();
+  }
+
+  // 발사대 그리기
+  drawLauncher();
+
+  // 미사일 업데이트 및 그리기
+  for (let i = missiles.length - 1; i >= 0; i--) {
+    const m = missiles[i];
+    m.update(dt);
+    m.draw();
+    if (!m.alive && m.trail.length > 0) {
+      m.trail.shift();
+    }
+    if (!m.alive && m.trail.length === 0) {
+      missiles.splice(i, 1);
+      updateHUD();
+    }
+  }
+
+  // 폭발 파티클 업데이트 및 그리기
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= p.decay;
+
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.life;
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
+  }
+
+  // 마우스 조준원 표시
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(mouse.x, mouse.y, 34, 0, Math.PI * 2);
+  ctx.stroke();
+
+  requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

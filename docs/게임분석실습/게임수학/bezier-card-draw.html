@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>베지어 곡선 카드 드로우 연출</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+  body {
+    background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+    color: #f8fafc;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .controls {
+    padding: 16px 24px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.8);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    z-index: 100;
+  }
+  button {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+  button:hover {
+    background: #2563eb;
+  }
+  button:active {
+    transform: scale(0.96);
+  }
+  button.secondary {
+    background: #475569;
+  }
+  button.secondary:hover {
+    background: #334155;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    cursor: pointer;
+    margin-left: auto;
+  }
+  #stage {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+  }
+  #debug-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 50;
+  }
+  .deck-area {
+    position: absolute;
+    right: 60px;
+    bottom: 80px;
+    width: 110px;
+    height: 154px;
+    cursor: pointer;
+  }
+  .deck-card {
+    position: absolute;
+    width: 110px;
+    height: 154px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%);
+    border: 2px solid #93c5fd;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    color: #bfdbfe;
+    font-size: 13px;
+    transition: transform 0.2s;
+  }
+  .deck-area:hover .deck-card:last-child {
+    transform: translateY(-6px);
+  }
+  .card {
+    position: absolute;
+    width: 110px;
+    height: 154px;
+    perspective: 1000px;
+    cursor: pointer;
+    will-change: transform, left, top;
+  }
+  .card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .card.flipped .card-inner {
+    transform: rotateY(180deg);
+  }
+  .card-face {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    border-radius: 10px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+  .card-back {
+    background: linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%);
+    border: 2px solid #93c5fd;
+    color: #bfdbfe;
+    font-weight: bold;
+    font-size: 14px;
+  }
+  .card-front {
+    background: #f8fafc;
+    color: #0f172a;
+    border: 2px solid #cbd5e1;
+    transform: rotateY(180deg);
+    justify-content: space-between;
+  }
+  .card-cost {
+    align-self: flex-start;
+    background: #2563eb;
+    color: white;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  .card-icon {
+    font-size: 36px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .card.in-hand:hover {
+    z-index: 90 !important;
+  }
+  .info-badge {
+    font-size: 13px;
+    color: #94a3b8;
+  }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <button id="btn-draw">카드 1장 뽑기</button>
+  <button id="btn-draw-multi">3장 연속 뽑기</button>
+  <button id="btn-reset" class="secondary">초기화</button>
+  <span class="info-badge" id="deck-count">남은 덱: 15장</span>
+  <label>
+    <input type="checkbox" id="chk-debug" checked>
+    베지어 궤적 및 제어점 표시
+  </label>
+</div>
+
+<div id="stage">
+  <canvas id="debug-canvas"></canvas>
+  <div class="deck-area" id="deck" title="클릭하여 카드 뽑기"></div>
+</div>
+
+<script>
+  const stage = document.getElementById('stage');
+  const deckEl = document.getElementById('deck');
+  const canvas = document.getElementById('debug-canvas');
+  const ctx = canvas.getContext('2d');
+  const chkDebug = document.getElementById('chk-debug');
+  const deckCountEl = document.getElementById('deck-count');
+
+  const CARD_TYPES = [
+    { name: '화염구', cost: 3, icon: '🔥' },
+    { name: '방패 막기', cost: 1, icon: '🛡️' },
+    { name: '번개 화살', cost: 2, icon: '⚡' },
+    { name: '치유의 빛', cost: 2, icon: '✨' },
+    { name: '암살 일격', cost: 4, icon: '🗡️' },
+    { name: '빙결 폭풍', cost: 5, icon: '❄️' }
+  ];
+
+  const MAX_DECK = 15;
+  const MAX_HAND = 7;
+  let deckCount = MAX_DECK;
+  let handCards = [];
+  let activePaths = [];
+
+  function resizeCanvas() {
+    canvas.width = stage.clientWidth;
+    canvas.height = stage.clientHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function renderDeckVisuals() {
+    deckEl.innerHTML = '';
+    const visibleLayers = Math.min(deckCount, 5);
+    for (let i = 0; i < visibleLayers; i++) {
+      const layer = document.createElement('div');
+      layer.className = 'deck-card';
+      layer.style.transform = `translate(${-i * 2}px, ${-i * 2}px)`;
+      if (i === visibleLayers - 1) {
+        layer.textContent = 'DECK';
+      }
+      deckEl.appendChild(layer);
+    }
+    deckCountEl.textContent = `남은 덱: ${deckCount}장`;
+  }
+
+  // 3차 베지어 곡선 계산 함수
+  function cubicBezier(t, p0, p1, p2, p3) {
+    const u = 1 - t;
+    const tt = t * t;
+    const uu = u * u;
+    const uuu = uu * u;
+    const ttt = tt * t;
+
+    return {
+      x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
+      y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y
+    };
+  }
+
+  // Ease-out Cubic 감속 함수
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  // 손패 목표 좌표 및 각도 계산
+  function getHandTargetTransform(index, total) {
+    const centerX = stage.clientWidth / 2 - 55;
+    const baseY = stage.clientHeight - 200;
+    const spread = Math.min(95, 520 / Math.max(total, 1));
+    const offsetIndex = index - (total - 1) / 2;
+
+    const x = centerX + offsetIndex * spread;
+    const y = baseY + Math.abs(offsetIndex) * 8;
+    const angle = offsetIndex * 5;
+
+    return { x, y, angle };
+  }
+
+  function updateHandLayout() {
+    handCards.forEach((item, idx) => {
+      if (item.isAnimating) return;
+      const target = getHandTargetTransform(idx, handCards.length);
+      item.el.style.transition = 'left 0.3s ease, top 0.3s ease, transform 0.3s ease';
+      item.el.style.left = `${target.x}px`;
+      item.el.style.top = `${target.y}px`;
+      item.el.style.transform = `rotate(${target.angle}deg) scale(1)`;
+      item.el.style.zIndex = 10 + idx;
+      item.baseTransform = target;
+    });
+  }
+
+  function drawCard() {
+    if (deckCount <= 0 || handCards.length >= MAX_HAND) return;
+
+    deckCount--;
+    renderDeckVisuals();
+
+    const data = CARD_TYPES[Math.floor(Math.random() * CARD_TYPES.length)];
+    const cardEl = document.createElement('div');
+    cardEl.className = 'card';
+    cardEl.innerHTML = `
+      <div class="card-inner">
+        <div class="card-face card-back">CARD</div>
+        <div class="card-face card-front">
+          <div class="card-cost">${data.cost}</div>
+          <div class="card-icon">${data.icon}</div>
+          <div class="card-title">${data.name}</div>
+        </div>
+      </div>
+    `;
+    stage.appendChild(cardEl);
+
+    const cardObj = { el: cardEl, isAnimating: true, baseTransform: null };
+    handCards.push(cardObj);
+    const handIndex = handCards.length - 1;
+
+    // 기존 손패 위치 미리 재정렬
+    handCards.forEach((item, idx) => {
+      if (idx !== handIndex && !item.isAnimating) {
+        const t = getHandTargetTransform(idx, handCards.length);
+        item.el.style.transition = 'left 0.3s ease, top 0.3s ease, transform 0.3s ease';
+        item.el.style.left = `${t.x}px`;
+        item.el.style.top = `${t.y}px`;
+        item.el.style.transform = `rotate(${t.angle}deg) scale(1)`;
+        item.el.style.zIndex = 10 + idx;
+        item.baseTransform = t;
+      }
+    });
+
+    // 시작점(P0): 덱 위치
+    const deckRect = deckEl.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const p0 = {
+      x: deckRect.left - stageRect.left,
+      y: deckRect.top - stageRect.top
+    };
+
+    // 도착점(P3): 손패 목표 위치
+    const target = getHandTargetTransform(handIndex, handCards.length);
+    const p3 = { x: target.x, y: target.y };
+
+    // 제어점(P1, P2): 위로 높게 포물선을 그리며 날아오도록 설정
+    const p1 = {
+      x: p0.x - 120,
+      y: p0.y - 260
+    };
+    const p2 = {
+      x: p3.x + (p0.x - p3.x) * 0.3,
+      y: Math.min(p0.y, p3.y) - 240
+    };
+
+    const pathRecord = { p0, p1, p2, p3, alpha: 1.0 };
+    activePaths.push(pathRecord);
+
+    const duration = 650; // ms
+    const startTime = performance.now();
+    let flipped = false;
+
+    cardEl.style.zIndex = 80;
+
+    function animate(now) {
+      const elapsed = now - startTime;
+      const rawT = Math.min(elapsed / duration, 1);
+      const t = easeOutCubic(rawT);
+
+      const pos = cubicBezier(t, p0, p1, p2, p3);
+
+      // 진행도에 따라 카드 회전 및 크기 보간
+      const currentAngle = (1 - t) * 25 + t * target.angle;
+      const currentScale = 0.85 + t * 0.15;
+
+      cardEl.style.left = `${pos.x}px`;
+      cardEl.style.top = `${pos.y}px`;
+      cardEl.style.transform = `rotate(${currentAngle}deg) scale(${currentScale})`;
+
+      // 궤적의 35% 지점을 지나면 앞면으로 뒤집기
+      if (rawT > 0.35 && !flipped) {
+        flipped = true;
+        cardEl.classList.add('flipped');
+      }
+
+      if (rawT < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        cardObj.isAnimating = false;
+        cardEl.classList.add('in-hand');
+        updateHandLayout();
+
+        // 마우스 호버 시 확대 연출
+        cardEl.addEventListener('mouseenter', () => {
+          if (cardObj.isAnimating || !cardObj.baseTransform) return;
+          cardEl.style.transition = 'transform 0.18s ease, top 0.18s ease';
+          cardEl.style.top = `${cardObj.baseTransform.y - 35}px`;
+          cardEl.style.transform = `rotate(0deg) scale(1.18)`;
+        });
+        cardEl.addEventListener('mouseleave', () => {
+          if (cardObj.isAnimating || !cardObj.baseTransform) return;
+          cardEl.style.transition = 'transform 0.2s ease, top 0.2s ease';
+          cardEl.style.top = `${cardObj.baseTransform.y}px`;
+          cardEl.style.transform = `rotate(${cardObj.baseTransform.angle}deg) scale(1)`;
+        });
+      }
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  // 디버그용 베지어 궤적 렌더링 루프
+  function renderDebugLoop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (chkDebug.checked) {
+      for (let i = activePaths.length - 1; i >= 0; i--) {
+        const path = activePaths[i];
+        const offsetX = 55; // 카드 중심 보정
+        const offsetY = 77;
+
+        ctx.save();
+        ctx.globalAlpha = path.alpha;
+
+        // 제어선 (점선)
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(path.p0.x + offsetX, path.p0.y + offsetY);
+        ctx.lineTo(path.p1.x + offsetX, path.p1.y + offsetY);
+        ctx.lineTo(path.p2.x + offsetX, path.p2.y + offsetY);
+        ctx.lineTo(path.p3.x + offsetX, path.p3.y + offsetY);
+        ctx.stroke();
+
+        // 베지어 곡선 본체
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(path.p0.x + offsetX, path.p0.y + offsetY);
+        ctx.bezierCurveTo(
+          path.p1.x + offsetX, path.p1.y + offsetY,
+          path.p2.x + offsetX, path.p2.y + offsetY,
+          path.p3.x + offsetX, path.p3.y + offsetY
+        );
+        ctx.stroke();
+
+        // 제어점 표시
+        const points = [
+          { pt: path.p0, color: '#22c55e', label: 'P0' },
+          { pt: path.p1, color: '#fbbf24', label: 'P1' },
+          { pt: path.p2, color: '#fbbf24', label: 'P2' },
+          { pt: path.p3, color: '#ef4444', label: 'P3' }
+        ];
+        points.forEach(p => {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.pt.x + offsetX, p.pt.y + offsetY, 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+
+        path.alpha -= 0.008;
+        if (path.alpha <= 0) {
+          activePaths.splice(i, 1);
+        }
+      }
+    }
+    requestAnimationFrame(renderDebugLoop);
+  }
+  requestAnimationFrame(renderDebugLoop);
+
+  function resetAll() {
+    handCards.forEach(c => c.el.remove());
+    handCards = [];
+    activePaths = [];
+    deckCount = MAX_DECK;
+    renderDeckVisuals();
+  }
+
+  document.getElementById('btn-draw').addEventListener('click', drawCard);
+  deckEl.addEventListener('click', drawCard);
+
+  document.getElementById('btn-draw-multi').addEventListener('click', () => {
+    for (let i = 0; i < 3; i++) {
+      setTimeout(drawCard, i * 160);
+    }
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', resetAll);
+
+  renderDeckVisuals();
+</script>
+</body>
+</html>
