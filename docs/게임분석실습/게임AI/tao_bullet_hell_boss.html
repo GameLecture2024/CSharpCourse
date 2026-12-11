@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>TAO 2D 탄막 슈팅 보스 패턴</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0f1a;
+    color: #e2e8f0;
+    font-family: 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    gap: 20px;
+    padding: 20px;
+  }
+  #game-wrap {
+    position: relative;
+    border: 2px solid #334155;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 0 30px rgba(56, 189, 248, 0.2);
+  }
+  canvas {
+    display: block;
+    background: radial-gradient(circle at 50% 25%, #1e293b 0%, #090d16 100%);
+  }
+  #panel {
+    width: 340px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  h1 { font-size: 18px; color: #38bdf8; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+  h2 { font-size: 14px; color: #94a3b8; margin-bottom: 6px; }
+  .btn-group { display: flex; flex-direction: column; gap: 8px; }
+  button {
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    padding: 10px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: left;
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  button:hover { border-color: #38bdf8; background: #172554; }
+  button.active {
+    background: #0284c7;
+    border-color: #7dd3fc;
+    font-weight: bold;
+  }
+  .formula {
+    display: block;
+    font-size: 11px;
+    color: #cbd5e1;
+    margin-top: 3px;
+    font-family: monospace;
+  }
+  .info-box {
+    background: #0f172a;
+    padding: 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.6;
+    border: 1px solid #334155;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    background: #334155;
+    color: #38bdf8;
+    margin-right: 4px;
+  }
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: bold;
+    color: #fbbf24;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrap">
+  <canvas id="gameCanvas" width="480" height="720"></canvas>
+</div>
+
+<div id="panel">
+  <h1>TAO 모듈형 탄막 엔진</h1>
+
+  <div class="stats">
+    <span id="bulletCount">활성 탄환: 0</span>
+    <span id="hitCount">피격 횟수: 0</span>
+  </div>
+
+  <div>
+    <h2>보스 패턴 선택 (숫자키 1~5)</h2>
+    <div class="btn-group" id="patternButtons">
+      <button data-idx="0" class="active">
+        1. 나선형 패턴 (Spiral)
+        <span class="formula">Ring(5) + Spin(90) + Straight + Every(0.08)</span>
+      </button>
+      <button data-idx="1">
+        2. 꽃잎 패턴 (Petal)
+        <span class="formula">Ring(6) + Wave(40, 0.6) + Straight + Every(0.05)</span>
+      </button>
+      <button data-idx="2">
+        3. 조준 3연발 (Aimed Burst)
+        <span class="formula">Fan(3, 30) + AtPlayer + Straight + Burst(3, 0.12, 1.0)</span>
+      </button>
+      <button data-idx="3">
+        4. 휘는 고리 (Curving Ring)
+        <span class="formula">Ring(12) + Fixed(0) + Curve(60) + Every(0.50)</span>
+      </button>
+      <button data-idx="4">
+        5. 복합 페이즈 (All TAO Combined)
+        <span class="formula">나선형 + 조준 3연발 + 휘는 고리 동시 가동</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="info-box">
+    <div><span class="badge">T</span> <strong>Trigger (발사 주기)</strong>: Every / Burst</div>
+    <div><span class="badge">A</span> <strong>Angle & Array (배치/각도)</strong>: Ring, Fan / Spin, Wave, AtPlayer, Fixed</div>
+    <div><span class="badge">O</span> <strong>Operation (탄 움직임)</strong>: Straight, Accel, Curve</div>
+    <hr style="border-color:#334155; margin:8px 0;">
+    <div><strong>조작법:</strong> 방향키 / WASD 이동, Shift 저속 정밀 이동, R 피격 초기화</div>
+  </div>
+</div>
+
+<script>
+const DEG2RAD = Math.PI / 180;
+
+// ============================================================================
+// 1. TAO 모듈 시스템 정의 (Trigger - Angle/Array - Operation)
+// ============================================================================
+
+// [T] Trigger 모듈: 발사 타이밍 제어
+const Trigger = {
+  // interval(초)마다 1회 발사
+  Every(interval) {
+    return {
+      timer: 0,
+      update(dt, fireCallback) {
+        this.timer += dt;
+        while (this.timer >= interval) {
+          this.timer -= interval;
+          fireCallback();
+        }
+      }
+    };
+  },
+  // count발을 shotInterval 간격으로 연사 후 cooldown 대기
+  Burst(count, shotInterval, cooldown) {
+    return {
+      state: 'BURST',
+      shotsFired: 0,
+      timer: 0,
+      update(dt, fireCallback) {
+        this.timer += dt;
+        if (this.state === 'BURST') {
+          while (this.timer >= shotInterval && this.shotsFired < count) {
+            this.timer -= shotInterval;
+            fireCallback();
+            this.shotsFired++;
+          }
+          if (this.shotsFired >= count) {
+            this.state = 'COOLDOWN';
+            this.timer = 0;
+          }
+        } else {
+          if (this.timer >= cooldown) {
+            this.state = 'BURST';
+            this.shotsFired = 0;
+            this.timer = 0;
+          }
+        }
+      }
+    };
+  }
+};
+
+// [A-1] Array 모듈: 탄환 배치 (상대 각도 배열 반환)
+const ArrayShape = {
+  // 360도를 n등분하여 원형 배치
+  Ring(n) {
+    return () => {
+      const angles = [];
+      const step = 360 / n;
+      for (let i = 0; i < n; i++) angles.push(i * step);
+      return angles;
+    };
+  },
+  // 중심 기준 spreadDeg 부채꼴 안에 n개 배치
+  Fan(n, spreadDeg) {
+    return () => {
+      if (n <= 1) return [0];
+      const angles = [];
+      const start = -spreadDeg / 2;
+      const step = spreadDeg / (n - 1);
+      for (let i = 0; i < n; i++) angles.push(start + i * step);
+      return angles;
+    };
+  }
+};
+
+// [A-2] Angle 모듈: 기준 조준각 계산 (시간 t와 보스/플레이어 좌표 기반)
+const AimAngle = {
+  // 고정 각도 (기본 90도 = 화면 아래 방향)
+  Fixed(baseDeg = 0) {
+    return () => 90 + baseDeg;
+  },
+  // 초당 wDeg(각도)만큼 지속 회전
+  Spin(wDeg, startDeg = 90) {
+    return (t) => startDeg + wDeg * t;
+  },
+  // 진폭 ampDeg, 주파수 freqHz(기본 0.6Hz)로 사인파 진동
+  Wave(ampDeg, freqHz = 0.6, centerDeg = 90) {
+    return (t) => centerDeg + ampDeg * Math.sin(2 * Math.PI * freqHz * t);
+  },
+  // 플레이어 위치를 실시간 조준
+  AtPlayer(offsetDeg = 0) {
+    return (t, boss, player) => {
+      const rad = Math.atan2(player.y - boss.y, player.x - boss.x);
+      return (rad / DEG2RAD) + offsetDeg;
+    };
+  }
+};
+
+// [O] Operation 모듈: 탄환의 비행 운동 정의
+const Operation = {
+  // 등속 직진
+  Straight(speed = 220) {
+    return { speed, accel: 0, turnRateDeg: 0 };
+  },
+  // 초당 accelPx 만큼 가속/감속 직진
+  Accel(speed = 120, accelPx = 140) {
+    return { speed, accel: accelPx, turnRateDeg: 0 };
+  },
+  // 초당 turnRateDeg 만큼 진행 각도가 휘어짐
+  Curve(turnRateDeg = 60, speed = 190) {
+    return { speed, accel: 0, turnRateDeg };
+  }
+};
+
+// TAO 에미터 조립기
+class TaoEmitter {
+  constructor({ trigger, array, angle, operation, color = '#38bdf8', radius = 5 }) {
+    this.trigger = trigger;
+    this.array = array;
+    this.angle = angle;
+    this.operation = operation;
+    this.color = color;
+    this.radius = radius;
+    this.elapsed = 0;
+  }
+
+  update(dt, boss, player, spawnBullet) {
+    this.elapsed += dt;
+    this.trigger.update(dt, () => {
+      const baseAngle = this.angle(this.elapsed, boss, player);
+      const offsets = this.array();
+      for (const offset of offsets) {
+        const finalDeg = baseAngle + offset;
+        spawnBullet({
+          x: boss.x,
+          y: boss.y,
+          angleRad: finalDeg * DEG2RAD,
+          speed: this.operation.speed,
+          accel: this.operation.accel,
+          turnRateRad: this.operation.turnRateDeg * DEG2RAD,
+          color: this.color,
+          radius: this.radius
+        });
+      }
+    });
+  }
+}
+
+// ============================================================================
+// 2. 4대 핵심 패턴 프리셋 구성
+// ============================================================================
+function createPatternEmitters(index) {
+  switch (index) {
+    case 0:
+      // 첫번째 나선형 패턴: Ring(5) + Spin(90) + Straight + Every(0.08)
+      return [
+        new TaoEmitter({
+          array: ArrayShape.Ring(5),
+          angle: AimAngle.Spin(90),
+          operation: Operation.Straight(210),
+          trigger: Trigger.Every(0.08),
+          color: '#38bdf8',
+          radius: 5
+        })
+      ];
+    case 1:
+      // 두번째 꽃잎 패턴: Ring(6) + Wave(40, 0.6) + Straight + Every(0.05)
+      return [
+        new TaoEmitter({
+          array: ArrayShape.Ring(6),
+          angle: AimAngle.Wave(40, 0.6),
+          operation: Operation.Straight(230),
+          trigger: Trigger.Every(0.05),
+          color: '#f472b6',
+          radius: 5
+        })
+      ];
+    case 2:
+      // 세번째 조준 3연발: Fan(3, 30) + AtPlayer + Straight + Burst(3, 0.12, 1.0)
+      return [
+        new TaoEmitter({
+          array: ArrayShape.Fan(3, 30),
+          angle: AimAngle.AtPlayer(),
+          operation: Operation.Straight(320),
+          trigger: Trigger.Burst(3, 0.12, 1.0),
+          color: '#fbbf24',
+          radius: 6
+        })
+      ];
+    case 3:
+      // 네번째 휘는 고리: Ring(12) + Fixed(0) + Curve(60) + Every(0.50)
+      return [
+        new TaoEmitter({
+          array: ArrayShape.Ring(12),
+          angle: AimAngle.Fixed(0),
+          operation: Operation.Curve(60, 180),
+          trigger: Trigger.Every(0.50),
+          color: '#a78bfa',
+          radius: 6
+        })
+      ];
+    case 4:
+      // 5번: 모든 패턴 조합 (가속 탄환 예시 포함)
+      return [
+        new TaoEmitter({
+          array: ArrayShape.Ring(5),
+          angle: AimAngle.Spin(90),
+          operation: Operation.Straight(190),
+          trigger: Trigger.Every(0.10),
+          color: '#38bdf8',
+          radius: 4.5
+        }),
+        new TaoEmitter({
+          array: ArrayShape.Fan(3, 30),
+          angle: AimAngle.AtPlayer(),
+          operation: Operation.Accel(140, 180),
+          trigger: Trigger.Burst(3, 0.12, 1.2),
+          color: '#fbbf24',
+          radius: 5.5
+        }),
+        new TaoEmitter({
+          array: ArrayShape.Ring(12),
+          angle: AimAngle.Fixed(0),
+          operation: Operation.Curve(60, 170),
+          trigger: Trigger.Every(0.65),
+          color: '#a78bfa',
+          radius: 5.5
+        })
+      ];
+  }
+}
+
+// ============================================================================
+// 3. 게임 루프 및 렌더링
+// ============================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const bulletCountEl = document.getElementById('bulletCount');
+const hitCountEl = document.getElementById('hitCount');
+
+const boss = { x: canvas.width / 2, y: 150, radius: 22, time: 0 };
+const player = { x: canvas.width / 2, y: 600, radius: 4, speed: 260, slowSpeed: 115, invuln: 0 };
+
+let bullets = [];
+let emitters = createPatternEmitters(0);
+let hitCount = 0;
+const keys = {};
+
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
+    selectPattern(Number(e.code.replace('Digit', '')) - 1);
+  }
+  if (e.code === 'KeyR') {
+    hitCount = 0;
+    bullets = [];
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+document.querySelectorAll('#patternButtons button').forEach((btn) => {
+  btn.addEventListener('click', () => selectPattern(Number(btn.dataset.idx)));
+});
+
+function selectPattern(idx) {
+  bullets = [];
+  emitters = createPatternEmitters(idx);
+  document.querySelectorAll('#patternButtons button').forEach((b, i) => {
+    b.classList.toggle('active', i === idx);
+  });
+}
+
+function spawnBullet(b) {
+  bullets.push(b);
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  // 보스 미세 부유 애니메이션
+  boss.time += dt;
+  boss.x = canvas.width / 2 + Math.sin(boss.time * 1.2) * 35;
+
+  // 플레이어 이동
+  let dx = 0, dy = 0;
+  if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+  if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+  if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+  if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+  if (dx !== 0 && dy !== 0) {
+    const inv = 1 / Math.SQRT2;
+    dx *= inv; dy *= inv;
+  }
+  const spd = (keys['ShiftLeft'] || keys['ShiftRight']) ? player.slowSpeed : player.speed;
+  player.x = Math.max(16, Math.min(canvas.width - 16, player.x + dx * spd * dt));
+  player.y = Math.max(16, Math.min(canvas.height - 16, player.y + dy * spd * dt));
+  if (player.invuln > 0) player.invuln -= dt;
+
+  // TAO 에미터 업데이트
+  for (const emitter of emitters) {
+    emitter.update(dt, boss, player, spawnBullet);
+  }
+
+  // 탄환 이동 및 충돌 판정
+  const margin = 40;
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.speed += b.accel * dt;
+    b.angleRad += b.turnRateRad * dt;
+    b.x += Math.cos(b.angleRad) * b.speed * dt;
+    b.y += Math.sin(b.angleRad) * b.speed * dt;
+
+    // 화면 밖 제거
+    if (b.x < -margin || b.x > canvas.width + margin || b.y < -margin || b.y > canvas.height + margin) {
+      bullets.splice(i, 1);
+      continue;
+    }
+
+    // 히트박스 충돌 체크
+    const distSq = (b.x - player.x) ** 2 + (b.y - player.y) ** 2;
+    const hitDist = b.radius + player.radius - 1;
+    if (distSq < hitDist * hitDist) {
+      bullets.splice(i, 1);
+      if (player.invuln <= 0) {
+        hitCount++;
+        player.invuln = 0.6;
+      }
+    }
+  }
+
+  bulletCountEl.textContent = `활성 탄환: ${bullets.length}`;
+  hitCountEl.textContent = `피격 횟수: ${hitCount}`;
+}
+
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 배경 격자
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+
+  // 보스 마법진 및 본체
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+  ctx.rotate(boss.time * 0.8);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-26, -26, 52, 52);
+  ctx.rotate(Math.PI / 4);
+  ctx.strokeRect(-26, -26, 52, 52);
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.arc(boss.x, boss.y, boss.radius, 0, Math.PI * 2);
+  ctx.fillStyle = '#0ea5e9';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#e0f2fe';
+  ctx.stroke();
+
+  // 플레이어 기체 및 코어 히트박스
+  ctx.save();
+  if (player.invuln > 0 && Math.floor(player.invuln * 20) % 2 === 0) {
+    ctx.globalAlpha = 0.4;
+  }
+  ctx.beginPath();
+  ctx.moveTo(player.x, player.y - 16);
+  ctx.lineTo(player.x - 12, player.y + 12);
+  ctx.lineTo(player.x, player.y + 6);
+  ctx.lineTo(player.x + 12, player.y + 12);
+  ctx.closePath();
+  ctx.fillStyle = '#34d399';
+  ctx.fill();
+
+  // 중앙 피격 판정 코어
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#ef4444';
+  ctx.stroke();
+  ctx.restore();
+
+  // 탄환 렌더링
+  for (const b of bullets) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+    ctx.fillStyle = b.color;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.radius * 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

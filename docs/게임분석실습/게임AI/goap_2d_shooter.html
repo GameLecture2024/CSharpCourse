@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>GOAP 2D Top-Down Shooter</title>
+    <style>
+        body {
+            margin: 0;
+            background: #1a1a2e;
+            color: #fff;
+            font-family: 'Malgun Gothic', sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #game-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        canvas {
+            background: #16213e;
+            border: 2px solid #0f3460;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        #ui-panel {
+            width: 340px;
+            background: #0f3460;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border-left: 2px solid #e94560;
+            overflow-y: auto;
+        }
+        h2, h3 { margin: 0; color: #e94560; }
+        .state-box, .plan-box {
+            background: #1a1a2e;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .state-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            border-bottom: 1px solid #2a2a4a;
+            padding-bottom: 3px;
+        }
+        .true { color: #4ecca3; font-weight: bold; }
+        .false { color: #e94560; font-weight: bold; }
+        button {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        button:hover { background: #ff5e78; }
+        .controls { font-size: 12px; color: #aaa; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+</div>
+
+<div id="ui-panel">
+    <h2>🤖 AI GOAP 디버거</h2>
+    <div class="controls">
+        <b>[조작법]</b><br>
+        • <b>WASD / 방향키:</b> 플레이어(빨강) 이동<br>
+        • <b>R:</b> 시뮬레이션 리셋<br>
+        • 파란색 원(AI)은 실시간으로 최소 비용 계획을 계산해 움직입니다.
+    </div>
+
+    <div class="state-box">
+        <h3>📊 현재 AI 월드 상태</h3>
+        <div id="world-state-list"></div>
+    </div>
+
+    <div class="plan-box">
+        <h3>🧠 선택된 최소 비용 계획 (Plan)</h3>
+        <div id="plan-list" style="margin-top: 8px; color: #ffd369;">계산 중...</div>
+    </div>
+
+    <div class="state-box">
+        <h3>⚙️ 상황 강제 테스트</h3>
+        <div style="display:flex; flex-direction:column; gap:5px; margin-top:8px;">
+            <button onclick="forceState('noAmmo')">탄약/장전 모두 제거</button>
+            <button onclick="forceState('noGrenade')">수류탄까지 모두 제거</button>
+            <button onclick="resetGame()">초기 상태로 리셋</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+class GOAPAction {
+    constructor(name, cost, preconditions, effects, executeFn) {
+        this.name = name;
+        this.cost = cost;
+        this.preconditions = preconditions;
+        this.effects = effects;
+        this.execute = executeFn;
+    }
+
+    checkPreconditions(state) {
+        for (let key in this.preconditions) {
+            if (state[key] !== this.preconditions[key]) return false;
+        }
+        return true;
+    }
+
+    applyEffects(state) {
+        let newState = { ...state };
+        for (let key in this.effects) {
+            newState[key] = this.effects[key];
+        }
+        return newState;
+    }
+}
+
+function planGOAP(initialState, goalState, actions) {
+    let openList = [{ state: initialState, plan: [], cost: 0 }];
+    let visited = new Set();
+
+    while (openList.length > 0) {
+        openList.sort((a, b) => a.cost - b.cost);
+        let current = openList.shift();
+
+        let goalMet = true;
+        for (let key in goalState) {
+            if (current.state[key] !== goalState[key]) {
+                goalMet = false;
+                break;
+            }
+        }
+        if (goalMet) return current;
+
+        let stateKey = JSON.stringify(current.state);
+        if (visited.has(stateKey)) continue;
+        visited.add(stateKey);
+
+        for (let action of actions) {
+            if (action.checkPreconditions(current.state)) {
+                let nextState = action.applyEffects(current.state);
+                openList.push({
+                    state: nextState,
+                    plan: [...current.plan, action],
+                    cost: current.cost + action.cost
+                });
+            }
+        }
+    }
+    return null;
+}
+
+let ai, player, covers, ammoBoxes, bullets, grenades;
+
+function resetGame() {
+    ai = {
+        x: 150, y: 300, radius: 18, speed: 2.2,
+        mag: 5, reserveAmmo: 10, grenades: 1,
+        inCover: false, currentAction: '대기', actionProgress: 0
+    };
+    player = { x: 650, y: 300, radius: 18, speed: 3.5, hp: 100 };
+    covers = [
+        { x: 300, y: 150, w: 30, h: 100 },
+        { x: 300, y: 350, w: 30, h: 100 }
+    ];
+    ammoBoxes = [
+        { x: 100, y: 100, active: true },
+        { x: 100, y: 500, active: true }
+    ];
+    bullets = [];
+    grenades = [];
+}
+
+const keys = {};
+window.addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (e.key.toLowerCase() === 'r') resetGame();
+});
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+function getWorldState() {
+    let distToPlayer = Math.hypot(player.x - ai.x, player.y - ai.y);
+    return {
+        장전: ai.mag > 0,
+        탄약: ai.reserveAmmo > 0,
+        수류탄: ai.grenades > 0,
+        근처적: distToPlayer < 65,
+        엄폐: ai.inCover,
+        제압: player.hp <= 0
+    };
+}
+
+const goapActions = [
+    new GOAPAction('사격', 2, { 장전: true, 근처적: false }, { 제압: true }, () => {
+        ai.actionProgress++;
+        if (ai.actionProgress >= 35) {
+            ai.mag--;
+            let angle = Math.atan2(player.y - ai.y, player.x - ai.x);
+            bullets.push({ x: ai.x, y: ai.y, vx: Math.cos(angle)*8, vy: Math.sin(angle)*8 });
+            ai.actionProgress = 0;
+        }
+    }),
+    new GOAPAction('재장전', 1, { 장전: false, 탄약: true }, { 장전: true }, () => {
+        ai.actionProgress++;
+        if (ai.actionProgress >= 50) {
+            let need = 5 - ai.mag;
+            let load = Math.min(need, ai.reserveAmmo);
+            ai.mag += load;
+            ai.reserveAmmo -= load;
+            ai.actionProgress = 0;
+        }
+    }),
+    new GOAPAction('엄폐', 2, { 엄폐: false, 장전: false }, { 엄폐: true }, () => {
+        let targetCover = covers[0];
+        let minD = Infinity;
+        covers.forEach(c => {
+            let d = Math.hypot((c.x - 25) - ai.x, (c.y + c.h/2) - ai.y);
+            if (d < minD) { minD = d; targetCover = c; }
+        });
+        moveTowards(ai, targetCover.x - 25, targetCover.y + targetCover.h/2);
+        if (minD < 10) ai.inCover = true;
+    }),
+    new GOAPAction('탄약 줍기', 3, { 탄약: false }, { 탄약: true }, () => {
+        let box = ammoBoxes.find(b => b.active);
+        if (!box) return;
+        moveTowards(ai, box.x, box.y);
+        if (Math.hypot(box.x - ai.x, box.y - ai.y) < 20) {
+            ai.reserveAmmo += 10;
+            box.active = false;
+            setTimeout(() => box.active = true, 5000);
+        }
+    }),
+    new GOAPAction('수류탄 던지기', 4, { 수류탄: true }, { 제압: true }, () => {
+        ai.actionProgress++;
+        if (ai.actionProgress >= 40) {
+            ai.grenades--;
+            grenades.push({ x: ai.x, y: ai.y, tx: player.x, ty: player.y, timer: 45 });
+            ai.actionProgress = 0;
+        }
+    }),
+    new GOAPAction('다가가기', 5, { 근처적: false }, { 근처적: true, 엄폐: false }, () => {
+        ai.inCover = false;
+        moveTowards(ai, player.x, player.y);
+    }),
+    new GOAPAction('근접 공격', 3, { 근처적: true }, { 제압: true }, () => {
+        ai.actionProgress++;
+        if (ai.actionProgress >= 30) {
+            player.hp -= 35;
+            ai.actionProgress = 0;
+        }
+    })
+];
+
+function moveTowards(entity, tx, ty) {
+    let angle = Math.atan2(ty - entity.y, tx - entity.x);
+    entity.x += Math.cos(angle) * entity.speed;
+    entity.y += Math.sin(angle) * entity.speed;
+}
+
+function forceState(type) {
+    if (type === 'noAmmo') { ai.mag = 0; ai.reserveAmmo = 0; }
+    if (type === 'noGrenade') { ai.mag = 0; ai.reserveAmmo = 0; ai.grenades = 0; }
+}
+
+function update() {
+    if (keys['w'] || keys['arrowup']) player.y -= player.speed;
+    if (keys['s'] || keys['arrowdown']) player.y += player.speed;
+    if (keys['a'] || keys['arrowleft']) player.x -= player.speed;
+    if (keys['d'] || keys['arrowright']) player.x += player.speed;
+
+    player.x = Math.max(20, Math.min(780, player.x));
+    player.y = Math.max(20, Math.min(580, player.y));
+
+    if (player.hp > 0) {
+        let state = getWorldState();
+        let result = planGOAP(state, { 제압: true }, goapActions);
+
+        updateUI(state, result);
+
+        if (result && result.plan.length > 0) {
+            let nextAction = result.plan[0];
+            if (ai.currentAction !== nextAction.name) {
+                ai.currentAction = nextAction.name;
+                ai.actionProgress = 0;
+            }
+            nextAction.execute();
+        }
+    } else {
+        ai.currentAction = '제압 완료 (R키로 리셋)';
+    }
+
+    bullets.forEach((b, idx) => {
+        b.x += b.vx; b.y += b.vy;
+        if (Math.hypot(b.x - player.x, b.y - player.y) < player.radius) {
+            player.hp -= 20;
+            bullets.splice(idx, 1);
+        }
+    });
+
+    grenades.forEach((g, idx) => {
+        g.x += (g.tx - g.x) * 0.08;
+        g.y += (g.ty - g.y) * 0.08;
+        g.timer--;
+        if (g.timer <= 0) {
+            if (Math.hypot(g.x - player.x, g.y - player.y) < 90) player.hp -= 60;
+            grenades.splice(idx, 1);
+        }
+    });
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#533483';
+    covers.forEach(c => ctx.fillRect(c.x, c.y, c.w, c.h));
+
+    ammoBoxes.forEach(b => {
+        if (b.active) {
+            ctx.fillStyle = '#4ecca3';
+            ctx.fillRect(b.x - 10, b.y - 10, 20, 20);
+            ctx.fillStyle = '#000';
+            ctx.font = '10px sans-serif';
+            ctx.fillText('AMMO', b.x - 15, b.y - 14);
+        }
+    });
+
+    ctx.beginPath();
+    ctx.arc(ai.x, ai.y, ai.radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#00a8cc';
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(`AI [${ai.currentAction}]`, ai.x - 35, ai.y - 25);
+    ctx.fillText(`탄창:${ai.mag} 예비:${ai.reserveAmmo} 수류탄:${ai.grenades}`, ai.x - 50, ai.y + 32);
+
+    if (player.hp > 0) {
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#e94560';
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.fillText(`적 HP: ${player.hp}`, player.x - 25, player.y - 25);
+    }
+
+    ctx.fillStyle = '#ffd369';
+    bullets.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI*2); ctx.fill(); });
+    ctx.fillStyle = '#ff6b6b';
+    grenades.forEach(g => { ctx.beginPath(); ctx.arc(g.x, g.y, 7, 0, Math.PI*2); ctx.fill(); });
+
+    requestAnimationFrame(() => { update(); draw(); });
+}
+
+function updateUI(state, result) {
+    let stateHTML = '';
+    for (let key in state) {
+        stateHTML += `<div class="state-item"><span>${key}</span><span class="${state[key]}">${state[key]}</span></div>`;
+    }
+    document.getElementById('world-state-list').innerHTML = stateHTML;
+
+    if (result) {
+        let steps = result.plan.map(a => `${a.name}(비용:${a.cost})`).join(' ➔ ');
+        document.getElementById('plan-list').innerHTML = `<b>총 비용: ${result.cost}</b><br>${steps}`;
+    } else {
+        document.getElementById('plan-list').innerHTML = '가능한 행동 계획 없음';
+    }
+}
+
+resetGame();
+draw();
+</script>
+</body>
+</html>

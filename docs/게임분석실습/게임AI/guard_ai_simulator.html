@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>경비병 AI 시뮬레이터 (FSM &amp; 행동 트리)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+    background-color: #12151c;
+    color: #e2e8f0;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #sim-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #1e2430;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid #2d3748;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .mode-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    background: #2d3748;
+    color: #e2e8f0;
+    border: 1px solid #4a5568;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.15s;
+  }
+  button:hover { background: #4a5568; }
+  button.active {
+    background: #3182ce;
+    border-color: #63b3ed;
+    color: #fff;
+  }
+  button.danger { background: #9b2c2c; border-color: #fc8181; }
+  button.danger:hover { background: #c53030; }
+  .canvas-wrapper {
+    position: relative;
+    flex: 1;
+    background: #171c26;
+    border-radius: 8px;
+    border: 1px solid #2d3748;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    cursor: crosshair;
+  }
+  .legend {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    background: rgba(18, 21, 28, 0.85);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    border: 1px solid #2d3748;
+    display: flex;
+    gap: 14px;
+    pointer-events: none;
+  }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  /* Right Debug UI */
+  #debug-panel {
+    width: 440px;
+    background: #1a202c;
+    border-left: 1px solid #2d3748;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 14px;
+    overflow-y: auto;
+  }
+  .panel-header {
+    border-bottom: 1px solid #2d3748;
+    padding-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .panel-header h2 { font-size: 16px; color: #63b3ed; }
+  .badge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #2b6cb0;
+    color: #fff;
+    font-weight: bold;
+  }
+  .status-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    background: #12151c;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #2d3748;
+    font-size: 12px;
+  }
+  .status-item { display: flex; justify-content: space-between; }
+  .status-val { font-weight: bold; color: #90cdf4; }
+
+  #tree-container {
+    flex: 1;
+    background: #12151c;
+    border: 1px solid #2d3748;
+    border-radius: 8px;
+    padding: 12px;
+    overflow: auto;
+    min-height: 360px;
+    display: flex;
+    flex-direction: column;
+  }
+  .tree-title {
+    font-size: 13px;
+    font-weight: bold;
+    color: #a0aec0;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+  }
+  svg#debug-svg {
+    width: 100%;
+    height: 100%;
+    min-height: 340px;
+  }
+  .node-rect {
+    stroke-width: 2;
+    rx: 6;
+    ry: 6;
+    transition: fill 0.15s, stroke 0.15s;
+  }
+  .node-text {
+    font-size: 11px;
+    font-weight: 600;
+    fill: #ffffff;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    pointer-events: none;
+  }
+  .node-sub {
+    font-size: 9px;
+    fill: #cbd5e0;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    pointer-events: none;
+  }
+  .link-line {
+    fill: none;
+    stroke: #4a5568;
+    stroke-width: 2;
+    transition: stroke 0.15s;
+  }
+  .link-active {
+    stroke: #48bb78;
+    stroke-width: 3;
+  }
+  .status-legend {
+    display: flex;
+    gap: 10px;
+    font-size: 11px;
+    margin-top: 8px;
+    justify-content: center;
+  }
+  .log-box {
+    height: 110px;
+    background: #12151c;
+    border: 1px solid #2d3748;
+    border-radius: 6px;
+    padding: 8px;
+    font-family: monospace;
+    font-size: 11px;
+    overflow-y: auto;
+    color: #a0aec0;
+  }
+  .log-entry { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+<div id="sim-area">
+  <div class="toolbar">
+    <div class="mode-group">
+      <span style="font-size: 13px; font-weight: bold; color: #a0aec0;">AI 모델 선택:</span>
+      <button id="btn-bt" class="active" onclick="setModel('BT')">행동 트리 (Behavior Tree)</button>
+      <button id="btn-fsm" onclick="setModel('FSM')">유한 상태 기계 (FSM)</button>
+    </div>
+    <div class="mode-group">
+      <button onclick="spawnIntruder()">침입자 이동 (클릭)</button>
+      <button onclick="toggleIntruder()">침입자 숨기기/표시</button>
+      <button class="danger" onclick="resetSim()">초기화</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrapper" id="canvas-wrap">
+    <canvas id="simCanvas"></canvas>
+    <div class="legend">
+      <span><i class="dot" style="background:#4299e1;"></i> 경비병 (Guard)</span>
+      <span><i class="dot" style="background:#f56565;"></i> 침입자 (마우스 클릭/드래그 이동)</span>
+      <span><i class="dot" style="background:#ecc94b;"></i> 순찰 지점 (Waypoints)</span>
+      <span><i class="dot" style="background:rgba(245,101,101,0.2); border:1px solid #f56565;"></i> 감지 범위 / 공격 범위</span>
+    </div>
+  </div>
+</div>
+
+<div id="debug-panel">
+  <div class="panel-header">
+    <h2>실시간 의사결정 디버거</h2>
+    <span class="badge" id="model-badge">Behavior Tree</span>
+  </div>
+
+  <div class="status-grid">
+    <div class="status-item"><span>현재 행동:</span><span class="status-val" id="val-action">순찰 중</span></div>
+    <div class="status-item"><span>경비병 체력:</span><span class="status-val" id="val-hp">100 / 100</span></div>
+    <div class="status-item"><span>침입자 거리:</span><span class="status-val" id="val-dist">-</span></div>
+    <div class="status-item"><span>시야 감지:</span><span class="status-val" id="val-sight">미감지</span></div>
+  </div>
+
+  <div id="tree-container">
+    <div class="tree-title">
+      <span id="viz-title">행동 트리 (Behavior Tree) 구조</span>
+      <span style="font-size:11px; color:#718096;">실시간 노드 상태</span>
+    </div>
+    <svg id="debug-svg" viewBox="0 0 400 350"></svg>
+    <div class="status-legend" id="bt-legend">
+      <span><i class="dot" style="background:#38a169;"></i> SUCCESS (성공)</span>
+      <span><i class="dot" style="background:#d69e2e;"></i> RUNNING (실행 중)</span>
+      <span><i class="dot" style="background:#e53e3e;"></i> FAILURE (실패)</span>
+      <span><i class="dot" style="background:#2d3748;"></i> IDLE (대기)</span>
+    </div>
+  </div>
+
+  <div>
+    <div style="font-size:12px; font-weight:bold; color:#a0aec0; margin-bottom:4px;">의사결정 로그</div>
+    <div class="log-box" id="log-box"></div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvas-wrap');
+
+let width = 700, height = 500;
+function resizeCanvas() {
+  width = wrap.clientWidth;
+  height = wrap.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Simulation State
+let currentModel = 'BT'; // 'BT' or 'FSM'
+let lastAction = '';
+
+const waypoints = [
+  { x: 140, y: 140 },
+  { x: 520, y: 140 },
+  { x: 520, y: 380 },
+  { x: 140, y: 380 }
+];
+
+const guard = {
+  x: 140,
+  y: 140,
+  hp: 100,
+  maxHp: 100,
+  speed: 2.0,
+  sightRange: 175,
+  attackRange: 42,
+  wpIndex: 0,
+  lastKnownPos: null,
+  searchTimer: 0,
+  attackCooldown: 0,
+  currentAction: '순찰 (Patrol)'
+};
+
+const intruder = {
+  x: 340,
+  y: 260,
+  active: true,
+  dragging: false
+};
+
+// Logging
+function addLog(msg) {
+  if (msg === lastAction) return;
+  lastAction = msg;
+  const box = document.getElementById('log-box');
+  const time = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  div.textContent = `[${time}] (${currentModel}) ${msg}`;
+  box.prepend(div);
+  if (box.children.length > 30) box.removeChild(box.lastChild);
+}
+
+// Mouse interaction for Intruder
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  intruder.active = true;
+  intruder.x = mx;
+  intruder.y = my;
+  intruder.dragging = true;
+});
+canvas.addEventListener('mousemove', (e) => {
+  if (!intruder.dragging) return;
+  const rect = canvas.getBoundingClientRect();
+  intruder.x = Math.max(20, Math.min(width - 20, e.clientX - rect.left));
+  intruder.y = Math.max(20, Math.min(height - 20, e.clientY - rect.top));
+});
+window.addEventListener('mouseup', () => { intruder.dragging = false; });
+
+function spawnIntruder() {
+  intruder.active = true;
+  intruder.x = 100 + Math.random() * (width - 200);
+  intruder.y = 100 + Math.random() * (height - 200);
+}
+function toggleIntruder() {
+  intruder.active = !intruder.active;
+  if (!intruder.active) guard.lastKnownPos = null;
+}
+function resetSim() {
+  guard.x = waypoints[0].x;
+  guard.y = waypoints[0].y;
+  guard.hp = 100;
+  guard.wpIndex = 0;
+  guard.lastKnownPos = null;
+  guard.searchTimer = 0;
+  fsmState = 'PATROL';
+  lastAction = '';
+  document.getElementById('log-box').innerHTML = '';
+  addLog('시뮬레이션 초기화 완료');
+}
+
+function setModel(model) {
+  currentModel = model;
+  document.getElementById('btn-bt').classList.toggle('active', model === 'BT');
+  document.getElementById('btn-fsm').classList.toggle('active', model === 'FSM');
+  document.getElementById('model-badge').textContent = model === 'BT' ? 'Behavior Tree' : 'Finite State Machine';
+  document.getElementById('viz-title').textContent = model === 'BT' ? '행동 트리 (Behavior Tree) 구조' : '유한 상태 기계 (FSM) 상태 전이도';
+  document.getElementById('bt-legend').style.display = model === 'BT' ? 'flex' : 'none';
+  lastAction = '';
+  addLog(`의사결정 모델을 ${model}로 전환`);
+}
+
+// Helper math
+function dist(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+function moveTowards(entity, target, speed) {
+  const d = dist(entity, target);
+  if (d <= speed) {
+    entity.x = target.x;
+    entity.y = target.y;
+    return true;
+  }
+  entity.x += ((target.x - entity.x) / d) * speed;
+  entity.y += ((target.y - entity.y) / d) * speed;
+  return false;
+}
+
+// ==========================================
+// 1. BEHAVIOR TREE ARCHITECTURE
+// ==========================================
+const STATUS = { IDLE: 'IDLE', RUNNING: 'RUNNING', SUCCESS: 'SUCCESS', FAILURE: 'FAILURE' };
+
+class BTNode {
+  constructor(id, label, type) {
+    this.id = id;
+    this.label = label;
+    this.type = type; // 'Selector', 'Sequence', 'Condition', 'Action'
+    this.status = STATUS.IDLE;
+    this.children = [];
+  }
+  reset() {
+    this.status = STATUS.IDLE;
+    this.children.forEach(c => c.reset());
+  }
+  tick() { return STATUS.FAILURE; }
+}
+
+class Selector extends BTNode {
+  constructor(id, label, children) {
+    super(id, label, 'Selector (?)');
+    this.children = children;
+  }
+  tick() {
+    for (let child of this.children) {
+      const s = child.tick();
+      if (s === STATUS.RUNNING || s === STATUS.SUCCESS) {
+        this.status = s;
+        return s;
+      }
+    }
+    this.status = STATUS.FAILURE;
+    return STATUS.FAILURE;
+  }
+}
+
+class Sequence extends BTNode {
+  constructor(id, label, children) {
+    super(id, label, 'Sequence (→)');
+    this.children = children;
+  }
+  tick() {
+    for (let child of this.children) {
+      const s = child.tick();
+      if (s === STATUS.RUNNING || s === STATUS.FAILURE) {
+        this.status = s;
+        return s;
+      }
+    }
+    this.status = STATUS.SUCCESS;
+    return STATUS.SUCCESS;
+  }
+}
+
+class Condition extends BTNode {
+  constructor(id, label, fn) {
+    super(id, label, 'Condition');
+    this.fn = fn;
+  }
+  tick() {
+    this.status = this.fn() ? STATUS.SUCCESS : STATUS.FAILURE;
+    return this.status;
+  }
+}
+
+class Action extends BTNode {
+  constructor(id, label, fn) {
+    super(id, label, 'Action');
+    this.fn = fn;
+  }
+  tick() {
+    this.status = this.fn();
+    return this.status;
+  }
+}
+
+// Build Guard Behavior Tree
+const behaviorTree = new Selector('root', 'Root Selector', [
+  new Sequence('seq_combat', '전투 시퀀스', [
+    new Condition('cond_sight', '침입자 시야 감지?', () => {
+      if (!intruder.active) return false;
+      const d = dist(guard, intruder);
+      if (d <= guard.sightRange) {
+        guard.lastKnownPos = { x: intruder.x, y: intruder.y };
+        guard.searchTimer = 180; // 3 seconds at 60fps
+        return true;
+      }
+      return false;
+    }),
+    new Selector('sel_engage', '교전 선택', [
+      new Sequence('seq_attack', '근접 공격', [
+        new Condition('cond_range', '공격 사거리 내?', () => dist(guard, intruder) <= guard.attackRange),
+        new Action('act_attack', '공격 실행', () => {
+          guard.currentAction = '공격 (Attack)';
+          addLog('침입자 공격 실행!');
+          if (guard.attackCooldown <= 0) guard.attackCooldown = 30;
+          return STATUS.RUNNING;
+        })
+      ]),
+      new Action('act_chase', '침입자 추격', () => {
+        guard.currentAction = '추격 (Chase)';
+        addLog('시야 확보 -> 침입자 추격');
+        moveTowards(guard, intruder, guard.speed * 1.45);
+        return STATUS.RUNNING;
+      })
+    ])
+  ]),
+  new Sequence('seq_investigate', '수색 시퀀스', [
+    new Condition('cond_lastpos', '마지막 위치 기억?', () => guard.lastKnownPos !== null && guard.searchTimer > 0),
+    new Action('act_search', '주변 수색', () => {
+      guard.currentAction = '수색 (Investigate)';
+      addLog('침입자 놓침 -> 마지막 위치 수색');
+      const arrived = moveTowards(guard, guard.lastKnownPos, guard.speed * 1.1);
+      if (arrived) {
+        guard.searchTimer--;
+        if (guard.searchTimer <= 0) {
+          guard.lastKnownPos = null;
+          return STATUS.SUCCESS;
+        }
+      }
+      return STATUS.RUNNING;
+    })
+  ]),
+  new Action('act_patrol', '구역 순찰', () => {
+    guard.currentAction = '순찰 (Patrol)';
+    addLog('이상 없음 -> 지정 경로 순찰');
+    const target = waypoints[guard.wpIndex];
+    if (moveTowards(guard, target, guard.speed)) {
+      guard.wpIndex = (guard.wpIndex + 1) % waypoints.length;
+    }
+    return STATUS.RUNNING;
+  })
+]);
+
+// ==========================================
+// 2. FINITE STATE MACHINE (FSM) ARCHITECTURE
+// ==========================================
+let fsmState = 'PATROL'; // 'PATROL', 'CHASE', 'ATTACK', 'INVESTIGATE'
+
+function updateFSM() {
+  const canSee = intruder.active && dist(guard, intruder) <= guard.sightRange;
+  const inAttack = intruder.active && dist(guard, intruder) <= guard.attackRange;
+
+  if (canSee) {
+    guard.lastKnownPos = { x: intruder.x, y: intruder.y };
+    guard.searchTimer = 180;
+  }
+
+  switch (fsmState) {
+    case 'PATROL':
+      guard.currentAction = '순찰 (PATROL)';
+      addLog('상태: PATROL (순찰 중)');
+      if (canSee) {
+        fsmState = 'CHASE';
+      } else {
+        const target = waypoints[guard.wpIndex];
+        if (moveTowards(guard, target, guard.speed)) {
+          guard.wpIndex = (guard.wpIndex + 1) % waypoints.length;
+        }
+      }
+      break;
+
+    case 'CHASE':
+      guard.currentAction = '추격 (CHASE)';
+      addLog('상태 전이 -> CHASE (추격)');
+      if (!canSee) {
+        fsmState = 'INVESTIGATE';
+      } else if (inAttack) {
+        fsmState = 'ATTACK';
+      } else {
+        moveTowards(guard, intruder, guard.speed * 1.45);
+      }
+      break;
+
+    case 'ATTACK':
+      guard.currentAction = '공격 (ATTACK)';
+      addLog('상태 전이 -> ATTACK (공격)');
+      if (!canSee) {
+        fsmState = 'INVESTIGATE';
+      } else if (!inAttack) {
+        fsmState = 'CHASE';
+      } else {
+        if (guard.attackCooldown <= 0) guard.attackCooldown = 30;
+      }
+      break;
+
+    case 'INVESTIGATE':
+      guard.currentAction = '수색 (INVESTIGATE)';
+      addLog('상태 전이 -> INVESTIGATE (수색)');
+      if (canSee) {
+        fsmState = 'CHASE';
+      } else if (guard.lastKnownPos && guard.searchTimer > 0) {
+        const arrived = moveTowards(guard, guard.lastKnownPos, guard.speed * 1.1);
+        if (arrived) guard.searchTimer--;
+      } else {
+        guard.lastKnownPos = null;
+        fsmState = 'PATROL';
+      }
+      break;
+  }
+}
+
+// ==========================================
+// 3. RIGHT DEBUG UI VISUALIZATION (SVG)
+// ==========================================
+const svg = document.getElementById('debug-svg');
+
+function getStatusColor(status) {
+  switch (status) {
+    case STATUS.SUCCESS: return { fill: '#276749', stroke: '#48bb78' };
+    case STATUS.RUNNING: return { fill: '#975a16', stroke: '#ecc94b' };
+    case STATUS.FAILURE: return { fill: '#742a2a', stroke: '#f56565' };
+    default: return { fill: '#2d3748', stroke: '#4a5568' };
+  }
+}
+
+function renderBehaviorTreeSVG() {
+  // Static layout coordinates for clear tree shape
+  const layout = {
+    root:            { x: 200, y: 28,  w: 110, h: 34 },
+    seq_combat:      { x: 105, y: 95,  w: 96,  h: 34 },
+    seq_investigate: { x: 235, y: 95,  w: 96,  h: 34 },
+    act_patrol:      { x: 345, y: 95,  w: 84,  h: 34 },
+
+    cond_sight:      { x: 50,  y: 170, w: 88,  h: 34 },
+    sel_engage:      { x: 155, y: 170, w: 92,  h: 34 },
+    cond_lastpos:    { x: 255, y: 170, w: 86,  h: 34 },
+    act_search:      { x: 350, y: 170, w: 82,  h: 34 },
+
+    seq_attack:      { x: 105, y: 245, w: 86,  h: 34 },
+    act_chase:       { x: 205, y: 245, w: 84,  h: 34 },
+
+    cond_range:      { x: 55,  y: 318, w: 88,  h: 34 },
+    act_attack:      { x: 155, y: 318, w: 84,  h: 34 }
+  };
+
+  let linesHTML = '';
+  let nodesHTML = '';
+
+  function traverse(node) {
+    const pos = layout[node.id];
+    if (!pos) return;
+
+    node.children.forEach(child => {
+      const cPos = layout[child.id];
+      if (cPos) {
+        const isActive = child.status === STATUS.RUNNING || child.status === STATUS.SUCCESS;
+        const midY = (pos.y + pos.h / 2 + cPos.y - cPos.h / 2) / 2;
+        const d = `M ${pos.x} ${pos.y + pos.h / 2} C ${pos.x} ${midY}, ${cPos.x} ${midY}, ${cPos.x} ${cPos.y - cPos.h / 2}`;
+        linesHTML += `<path d="${d}" class="link-line ${isActive ? 'link-active' : ''}" />`;
+      }
+      traverse(child);
+    });
+
+    const colors = getStatusColor(node.status);
+    nodesHTML += `
+      <g transform="translate(${pos.x - pos.w / 2}, ${pos.y - pos.h / 2})">
+        <rect width="${pos.w}" height="${pos.h}" fill="${colors.fill}" stroke="${colors.stroke}" class="node-rect" />
+        <text x="${pos.w / 2}" y="12" class="node-text">${node.label}</text>
+        <text x="${pos.w / 2}" y="25" class="node-sub">${node.type}</text>
+      </g>
+    `;
+  }
+
+  traverse(behaviorTree);
+  svg.innerHTML = linesHTML + nodesHTML;
+}
+
+function renderFSMSVG() {
+  const states = [
+    { id: 'PATROL',      label: 'PATROL (순찰)',      x: 200, y: 55 },
+    { id: 'CHASE',       label: 'CHASE (추격)',       x: 90,  y: 175 },
+    { id: 'ATTACK',      label: 'ATTACK (공격)',      x: 200, y: 295 },
+    { id: 'INVESTIGATE', label: 'INVESTIGATE (수색)', x: 310, y: 175 }
+  ];
+
+  const edges = [
+    { from: 'PATROL', to: 'CHASE', label: '시야 감지' },
+    { from: 'CHASE', to: 'ATTACK', label: '사거리 내' },
+    { from: 'ATTACK', to: 'CHASE', label: '사거리 이탈' },
+    { from: 'CHASE', to: 'INVESTIGATE', label: '시야 상실' },
+    { from: 'ATTACK', to: 'INVESTIGATE', label: '시야 상실' },
+    { from: 'INVESTIGATE', to: 'CHASE', label: '재발견' },
+    { from: 'INVESTIGATE', to: 'PATROL', label: '수색 종료' }
+  ];
+
+  let html = `
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#718096" />
+      </marker>
+    </defs>
+  `;
+
+  const map = Object.fromEntries(states.map(s => [s.id, s]));
+  edges.forEach(e => {
+    const a = map[e.from];
+    const b = map[e.to];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    const ox = (dx / len) * 55;
+    const oy = (dy / len) * 24;
+    // Slight curve offset for bidirectional edges
+    const nx = -dy / len * 12;
+    const ny = dx / len * 12;
+    const x1 = a.x + ox + nx, y1 = a.y + oy + ny;
+    const x2 = b.x - ox + nx, y2 = b.y - oy + ny;
+    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#718096" stroke-width="1.5" marker-end="url(#arrow)" />`;
+  });
+
+  states.forEach(s => {
+    const active = fsmState === s.id;
+    const fill = active ? '#2b6cb0' : '#2d3748';
+    const stroke = active ? '#63b3ed' : '#4a5568';
+    html += `
+      <g transform="translate(${s.x - 62}, ${s.y - 20})">
+        <rect width="124" height="40" fill="${fill}" stroke="${stroke}" class="node-rect" />
+        <text x="62" y="21" class="node-text">${s.label}</text>
+      </g>
+    `;
+  });
+
+  svg.innerHTML = html;
+}
+
+// ==========================================
+// 4. MAIN LOOP & RENDERING
+// ==========================================
+function update() {
+  if (guard.attackCooldown > 0) guard.attackCooldown--;
+
+  if (currentModel === 'BT') {
+    behaviorTree.reset();
+    behaviorTree.tick();
+  } else {
+    updateFSM();
+  }
+
+  // Update UI metrics
+  document.getElementById('val-action').textContent = guard.currentAction;
+  const d = intruder.active ? Math.round(dist(guard, intruder)) + ' px' : '없음';
+  document.getElementById('val-dist').textContent = d;
+  const seen = intruder.active && dist(guard, intruder) <= guard.sightRange;
+  document.getElementById('val-sight').textContent = seen ? '감지됨!' : '미감지';
+  document.getElementById('val-sight').style.color = seen ? '#fc8181' : '#90cdf4';
+}
+
+function draw() {
+  ctx.clearRect(0, 0, width, height);
+
+  // Draw Grid
+  ctx.strokeStyle = '#1f2633';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < width; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+  }
+  for (let y = 0; y < height; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+  }
+
+  // Draw Patrol Path & Waypoints
+  ctx.strokeStyle = 'rgba(236, 201, 75, 0.25)';
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  waypoints.forEach((wp, i) => {
+    if (i === 0) ctx.moveTo(wp.x, wp.y);
+    else ctx.lineTo(wp.x, wp.y);
+  });
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  waypoints.forEach((wp, i) => {
+    ctx.fillStyle = '#ecc94b';
+    ctx.beginPath();
+    ctx.arc(wp.x, wp.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#a0aec0';
+    ctx.font = '11px sans-serif';
+    ctx.fillText(`WP${i + 1}`, wp.x + 8, wp.y + 4);
+  });
+
+  // Draw Last Known Position
+  if (guard.lastKnownPos) {
+    ctx.strokeStyle = '#ed8936';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(guard.lastKnownPos.x, guard.lastKnownPos.y, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ed8936';
+    ctx.font = '11px sans-serif';
+    ctx.fillText('수색 지점 (?)', guard.lastKnownPos.x - 28, guard.lastKnownPos.y - 14);
+  }
+
+  // Draw Guard Sight & Attack Ranges
+  ctx.fillStyle = 'rgba(66, 153, 225, 0.08)';
+  ctx.strokeStyle = 'rgba(66, 153, 225, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(guard.x, guard.y, guard.sightRange, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(245, 101, 101, 0.12)';
+  ctx.strokeStyle = 'rgba(245, 101, 101, 0.5)';
+  ctx.beginPath();
+  ctx.arc(guard.x, guard.y, guard.attackRange, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Draw Guard
+  ctx.fillStyle = '#4299e1';
+  ctx.beginPath();
+  ctx.arc(guard.x, guard.y, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Attack Pulse Effect
+  if (guard.attackCooldown > 20) {
+    ctx.strokeStyle = '#fc8181';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(guard.x, guard.y, guard.attackRange, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillText('경비병', guard.x - 17, guard.y - 20);
+
+  // Draw Intruder
+  if (intruder.active) {
+    ctx.fillStyle = '#f56565';
+    ctx.beginPath();
+    ctx.arc(intruder.x, intruder.y, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#feb2b2';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('침입자', intruder.x - 17, intruder.y - 18);
+  }
+
+  // Render Right Panel Visualization
+  if (currentModel === 'BT') {
+    renderBehaviorTreeSVG();
+  } else {
+    renderFSMSVG();
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+addLog('시뮬레이터 시작됨');
+loop();
+</script>
+</body>
+</html>

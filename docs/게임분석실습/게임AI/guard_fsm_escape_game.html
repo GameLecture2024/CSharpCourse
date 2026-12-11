@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>경비병 FSM & 탈출 시뮬레이션</title>
+<style>
+  :root {
+    --bg-dark: #0f172a;
+    --bg-panel: #1e293b;
+    --bg-card: #334155;
+    --border-color: #475569;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent-blue: #38bdf8;
+    --accent-green: #4ade80;
+    --accent-yellow: #facc15;
+    --accent-red: #f87171;
+    --accent-purple: #c084fc;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", sans-serif;
+  }
+
+  body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* 왼쪽 게임 영역 */
+  #game-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    position: relative;
+  }
+
+  .top-bar {
+    width: 100%;
+    max-width: 840px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    background: var(--bg-panel);
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+  }
+
+  .title-area h1 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .title-area p {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .control-buttons {
+    display: flex;
+    gap: 8px;
+  }
+
+  button {
+    background-color: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  button:hover {
+    background-color: #475569;
+  }
+
+  button.primary {
+    background-color: #0284c7;
+    border-color: #38bdf8;
+  }
+
+  button.primary:hover {
+    background-color: #0369a1;
+  }
+
+  button.active {
+    background-color: #16a34a;
+    border-color: #4ade80;
+  }
+
+  canvas {
+    background-color: #0b1120;
+    border: 2px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    max-width: 100%;
+    max-height: calc(100vh - 120px);
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 10px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    background: var(--bg-panel);
+    padding: 6px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--border-color);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* 오른쪽 UI 패널 */
+  #ui-panel {
+    width: 390px;
+    background-color: var(--bg-panel);
+    border-left: 1px solid var(--border-color);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+  }
+
+  .panel-section {
+    background-color: var(--bg-dark);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .section-header {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--accent-blue);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 6px;
+  }
+
+  /* 통계 카드 */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    text-align: center;
+  }
+
+  .stat-box {
+    background: var(--bg-panel);
+    padding: 8px 4px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+  }
+
+  .stat-value {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-main);
+  }
+
+  .stat-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* 슬라이더 노드 스타일 */
+  .node-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--accent-blue);
+    border-radius: 6px;
+    padding: 10px;
+    margin-bottom: 8px;
+    position: relative;
+  }
+
+  .node-card:last-child {
+    margin-bottom: 0;
+  }
+
+  .node-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .node-badge {
+    background: #0f172a;
+    color: var(--accent-blue);
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-family: monospace;
+    font-size: 0.8rem;
+    border: 1px solid #334155;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent-blue);
+    cursor: pointer;
+    height: 6px;
+    background: #0f172a;
+    border-radius: 4px;
+  }
+
+  .node-desc {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* FSM 다이어그램 & 의사결정 뷰 */
+  .fsm-diagram {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .fsm-node {
+    background: var(--bg-panel);
+    border: 2px solid #334155;
+    border-radius: 6px;
+    padding: 8px;
+    text-align: center;
+    transition: all 0.2s;
+    opacity: 0.55;
+  }
+
+  .fsm-node.active {
+    opacity: 1;
+    transform: scale(1.02);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+  }
+
+  .fsm-node[data-state="PATROL"].active {
+    border-color: var(--accent-green);
+    background: rgba(74, 222, 128, 0.12);
+  }
+  .fsm-node[data-state="CHASE"].active {
+    border-color: var(--accent-yellow);
+    background: rgba(250, 204, 21, 0.12);
+  }
+  .fsm-node[data-state="ATTACK"].active {
+    border-color: var(--accent-red);
+    background: rgba(248, 113, 113, 0.15);
+  }
+  .fsm-node[data-state="RETURN"].active {
+    border-color: var(--accent-purple);
+    background: rgba(192, 132, 252, 0.12);
+  }
+
+  .fsm-state-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  .fsm-state-sub {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* 게이지 & 로그 */
+  .gauge-wrapper {
+    margin-bottom: 10px;
+  }
+
+  .gauge-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    margin-bottom: 4px;
+  }
+
+  .gauge-bar-bg {
+    width: 100%;
+    height: 10px;
+    background: #1e293b;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid #334155;
+  }
+
+  .gauge-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #facc15, #ef4444);
+    transition: width 0.08s linear;
+  }
+
+  .decision-box {
+    background: #1e293b;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    border-left: 3px solid var(--accent-yellow);
+    margin-bottom: 8px;
+  }
+
+  .decision-reason {
+    color: #e2e8f0;
+    font-weight: 600;
+  }
+
+  .decision-detail {
+    color: var(--text-muted);
+    font-size: 0.73rem;
+    margin-top: 3px;
+  }
+
+  .log-list {
+    max-height: 110px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    background: #090d16;
+    padding: 6px 8px;
+    border-radius: 4px;
+    border: 1px solid #1e293b;
+  }
+
+  .log-entry {
+    margin-bottom: 3px;
+    border-bottom: 1px dashed #1e293b;
+    padding-bottom: 2px;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 왼쪽: 게임 화면 -->
+  <div id="game-container">
+    <div class="top-bar">
+      <div class="title-area">
+        <h1>출구 방어 경비병 FSM 시뮬레이션</h1>
+        <p>경비병 AI(순찰·추격·공격·복귀) vs 잠입 플레이어 AI 자동 시뮬레이션</p>
+      </div>
+      <div class="control-buttons">
+        <button id="btn-speed" title="시뮬레이션 배속 변경">속도: 1x</button>
+        <button id="btn-new-map" class="primary">새 맵 생성</button>
+        <button id="btn-reset-stats">기록 초기화</button>
+      </div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <div class="legend">
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>플레이어 AI (잠입)</div>
+      <div class="legend-item"><span class="dot" style="background:#f87171;"></span>경비병 AI (방어)</div>
+      <div class="legend-item"><span class="dot" style="background:#4ade80;"></span>출구 (EXIT)</div>
+      <div class="legend-item"><span class="dot" style="background:#b45309;"></span>엄폐 상자</div>
+      <div class="legend-item"><span class="dot" style="background:#64748b;"></span>순찰 거점</div>
+    </div>
+  </div>
+
+  <!-- 오른쪽: 제어 및 의사결정 UI -->
+  <div id="ui-panel">
+
+    <!-- 1. 탈출 성공률 통계 -->
+    <div class="panel-section">
+      <div class="section-header">
+        <span>📊 플레이어 AI 탈출 성공률 기록</span>
+        <span id="round-counter" style="font-size:0.75rem; color:#94a3b8;">Round #1</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-value" id="stat-rate" style="color:var(--accent-green);">0.0%</div>
+          <div class="stat-label">탈출 성공률</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-value" id="stat-escapes" style="color:var(--accent-blue);">0</div>
+          <div class="stat-label">탈출 성공</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-value" id="stat-caught" style="color:var(--accent-red);">0</div>
+          <div class="stat-label">제압(실패)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 슬라이더 노드 파라미터 제어 -->
+    <div class="panel-section">
+      <div class="section-header">
+        <span>🎛️ 경비병 AI 파라미터 노드</span>
+        <span style="font-size:0.7rem; color:#94a3b8;">실시간 반영</span>
+      </div>
+
+      <div class="node-card" style="border-left-color: #38bdf8;">
+        <div class="node-header">
+          <span>👁️ 경비병 시야각 (FOV)</span>
+          <span class="node-badge" id="val-fov">85°</span>
+        </div>
+        <input type="range" id="slider-fov" min="30" max="160" value="85" step="5">
+        <div class="node-desc">경비병 전방 부채꼴 감지 각도 범위</div>
+      </div>
+
+      <div class="node-card" style="border-left-color: #facc15;">
+        <div class="node-header">
+          <span>⚡ 경계도 차오름 배율</span>
+          <span class="node-badge" id="val-alert">1.5x</span>
+        </div>
+        <input type="range" id="slider-alert" min="0.5" max="4.0" value="1.5" step="0.1">
+        <div class="node-desc">시야 포착 시 추격(CHASE) 전환 속도 배율</div>
+      </div>
+
+      <div class="node-card" style="border-left-color: #4ade80;">
+        <div class="node-header">
+          <span>⏱️ 패트롤 중 대기시간</span>
+          <span class="node-badge" id="val-wait">1.5초</span>
+        </div>
+        <input type="range" id="slider-wait" min="0.0" max="5.0" value="1.5" step="0.2">
+        <div class="node-desc">순찰 거점(방/길목) 도착 후 주변 경계 대기 시간</div>
+      </div>
+    </div>
+
+    <!-- 3. 경비병 FSM 현재 의사결정 구조 -->
+    <div class="panel-section" style="flex: 1; display: flex; flex-direction: column;">
+      <div class="section-header">
+        <span>🧠 경비병 FSM 실시간 의사결정 구조</span>
+        <span id="fsm-badge" style="font-size:0.75rem; font-weight:700; color:var(--accent-green);">[순찰]</span>
+      </div>
+
+      <!-- 4상태 노드 시각화 -->
+      <div class="fsm-diagram">
+        <div class="fsm-node active" id="node-PATROL" data-state="PATROL">
+          <div class="fsm-state-title">1. 순찰 (PATROL)</div>
+          <div class="fsm-state-sub">거점 이동 및 대기 경계</div>
+        </div>
+        <div class="fsm-node" id="node-CHASE" data-state="CHASE">
+          <div class="fsm-state-title">2. 추격 (CHASE)</div>
+          <div class="fsm-state-sub">플레이어 위치 A* 추적</div>
+        </div>
+        <div class="fsm-node" id="node-ATTACK" data-state="ATTACK">
+          <div class="fsm-state-title">3. 공격 (ATTACK)</div>
+          <div class="fsm-state-sub">사거리 내 제압 시도</div>
+        </div>
+        <div class="fsm-node" id="node-RETURN" data-state="RETURN">
+          <div class="fsm-state-title">4. 복귀 (RETURN)</div>
+          <div class="fsm-state-sub">출구 방어 구역 원위치</div>
+        </div>
+      </div>
+
+      <!-- 경계 게이지 -->
+      <div class="gauge-wrapper">
+        <div class="gauge-label">
+          <span>의심 / 경계 게이지 (100% 시 추격 전환)</span>
+          <span id="alert-percent" style="font-weight:700; color:var(--accent-yellow);">0%</span>
+        </div>
+        <div class="gauge-bar-bg">
+          <div class="gauge-bar-fill" id="alert-bar"></div>
+        </div>
+      </div>
+
+      <!-- 현재 판단 근거 -->
+      <div class="decision-box" id="decision-box">
+        <div class="decision-reason" id="decision-reason">상태: 순찰 경로 이동 중</div>
+        <div class="decision-detail" id="decision-detail">시야 내 침입자 없음. 지정된 방과 길목을 순회합니다.</div>
+      </div>
+
+      <!-- 상태 전이 로그 -->
+      <div style="font-size:0.73rem; color:var(--text-muted); margin-bottom:4px;">최근 FSM 상태 전이 로그:</div>
+      <div class="log-list" id="fsm-logs"></div>
+    </div>
+
+  </div>
+
+<script>
+/**
+ * 맵 구성 및 길찾기(A*) + 경비병 FSM + 플레이어 AI 시뮬레이션
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const TILE_SIZE = 40;
+const COLS = 20; // 800 / 40
+const ROWS = 15; // 600 / 40
+
+// 타일 타입: 0 = 바닥, 1 = 벽(방/길목 구조), 2 = 상자(시야 차단 & 엄폐물)
+let grid = [];
+let rooms = [];
+let patrolPoints = [];
+let exitTile = { c: 17, r: 7 };
+let spawnTile = { c: 2, r: 7 };
+
+// 시뮬레이션 설정 및 통계
+const config = {
+  fovDeg: 85,
+  alertMultiplier: 1.5,
+  patrolWaitSec: 1.5,
+  simSpeed: 1
+};
+
+const stats = {
+  round: 1,
+  escapes: 0,
+  caught: 0
+};
+
+// UI 요소 바인딩
+const sliderFov = document.getElementById('slider-fov');
+const sliderAlert = document.getElementById('slider-alert');
+const sliderWait = document.getElementById('slider-wait');
+
+sliderFov.addEventListener('input', (e) => {
+  config.fovDeg = parseFloat(e.target.value);
+  document.getElementById('val-fov').textContent = `${config.fovDeg}°`;
+});
+
+sliderAlert.addEventListener('input', (e) => {
+  config.alertMultiplier = parseFloat(e.target.value);
+  document.getElementById('val-alert').textContent = `${config.alertMultiplier.toFixed(1)}x`;
+});
+
+sliderWait.addEventListener('input', (e) => {
+  config.patrolWaitSec = parseFloat(e.target.value);
+  document.getElementById('val-wait').textContent = `${config.patrolWaitSec.toFixed(1)}초`;
+});
+
+document.getElementById('btn-speed').addEventListener('click', (e) => {
+  const speeds = [1, 2, 4];
+  const nextIdx = (speeds.indexOf(config.simSpeed) + 1) % speeds.length;
+  config.simSpeed = speeds[nextIdx];
+  e.target.textContent = `속도: ${config.simSpeed}x`;
+});
+
+document.getElementById('btn-new-map').addEventListener('click', () => {
+  generateValidMap();
+  resetRound();
+});
+
+document.getElementById('btn-reset-stats').addEventListener('click', () => {
+  stats.round = 1;
+  stats.escapes = 0;
+  stats.caught = 0;
+  updateStatsUI();
+  resetRound();
+});
+
+function updateStatsUI() {
+  const total = stats.escapes + stats.caught;
+  const rate = total === 0 ? 0 : ((stats.escapes / total) * 100);
+  document.getElementById('stat-rate').textContent = `${rate.toFixed(1)}%`;
+  document.getElementById('stat-escapes').textContent = stats.escapes;
+  document.getElementById('stat-caught').textContent = stats.caught;
+  document.getElementById('round-counter').textContent = `Round #${stats.round}`;
+}
+
+function addFsmLog(msg) {
+  const logBox = document.getElementById('fsm-logs');
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  const timeStr = new Date().toLocaleTimeString('ko-KR', { hour12: false, minute: '2-digit', second: '2-digit' });
+  div.textContent = `[${timeStr}] ${msg}`;
+  logBox.prepend(div);
+  if (logBox.children.length > 25) {
+    logBox.removeChild(logBox.lastChild);
+  }
+}
+
+/**
+ * 방, 길목, 상자가 배치되고 플레이어 시작점 -> 출구까지 경로가 보장되는 맵 생성
+ */
+function generateValidMap() {
+  let valid = false;
+  while (!valid) {
+    // 1. 전체를 벽(1)으로 초기화
+    grid = Array.from({ length: ROWS }, () => Array(COLS).fill(1));
+    rooms = [];
+
+    // 2. 주요 방(Room) 생성: 시작 방(좌측), 중앙 상/하 방, 출구 방(우측)
+    const roomDefs = [
+      { c: 1, r: 5, w: 4, h: 5 },   // 시작 방
+      { c: 7, r: 1, w: 5, h: 4 },   // 상단 방
+      { c: 7, r: 10, w: 5, h: 4 },  // 하단 방
+      { c: 7, r: 6, w: 5, h: 3 },   // 중앙 홀
+      { c: 14, r: 4, w: 5, h: 7 }   // 출구 방 (넓은 방)
+    ];
+
+    roomDefs.forEach(rm => {
+      rooms.push(rm);
+      for (let r = rm.r; r < rm.r + rm.h; r++) {
+        for (let c = rm.c; c < rm.c + rm.w; c++) {
+          grid[r][c] = 0;
+        }
+      }
+    });
+
+    // 3. 방들을 잇는 길목(Corridor) 뚫기
+    carveCorridor(4, 7, 7, 7);   // 시작방 <-> 중앙홀
+    carveCorridor(9, 4, 9, 6);   // 상단방 <-> 중앙홀
+    carveCorridor(9, 9, 9, 10);  // 중앙홀 <-> 하단방
+    carveCorridor(11, 7, 14, 7); // 중앙홀 <-> 출구방
+    // 우회 길목 추가 (전략적 경로 다양화)
+    carveCorridor(4, 2, 7, 2);
+    carveCorridor(4, 2, 4, 5);
+    carveCorridor(12, 2, 16, 2);
+    carveCorridor(16, 2, 16, 4);
+    carveCorridor(4, 12, 7, 12);
+    carveCorridor(4, 9, 4, 12);
+    carveCorridor(12, 12, 16, 12);
+    carveCorridor(16, 10, 16, 12);
+
+    spawnTile = { c: 2, r: 7 };
+    exitTile = { c: 17, r: 7 };
+
+    // 4. 엄폐용 상자(2) 배치 (시작점, 출구점 제외)
+    const boxCandidates = [
+      { c: 5, r: 6 }, { c: 8, r: 2 }, { c: 10, r: 3 },
+      { c: 8, r: 7 }, { c: 10, r: 7 }, { c: 8, r: 11 },
+      { c: 10, r: 12 }, { c: 15, r: 5 }, { c: 15, r: 9 },
+      { c: 16, r: 7 }
+    ];
+
+    boxCandidates.forEach(pt => {
+      if (grid[pt.r][pt.c] === 0 && Math.random() < 0.7) {
+        grid[pt.r][pt.c] = 2;
+      }
+    });
+
+    // 5. BFS로 플레이어 시작점 -> 출구까지 반드시 이어지는 길이 있는지 검증
+    const testPath = findPathAStar(spawnTile, exitTile, false);
+    if (testPath && testPath.length > 0) {
+      valid = true;
+    }
+  }
+
+  // 경비병 순찰 거점 설정 (출구를 중심으로 방과 주요 길목 순찰)
+  patrolPoints = [
+    { c: 16, r: 5, name: '출구 북쪽 구역' },
+    { c: 13, r: 7, name: '출구 서쪽 길목' },
+    { c: 16, r: 9, name: '출구 남쪽 구역' },
+    { c: 17, r: 7, name: '출구 정면 초소' }
+  ].filter(pt => grid[pt.r][pt.c] === 0);
+
+  if (patrolPoints.length === 0) {
+    patrolPoints.push({ c: exitTile.c, r: exitTile.r, name: '출구 초소' });
+  }
+}
+
+function carveCorridor(c1, r1, c2, r2) {
+  let c = c1, r = r1;
+  while (c !== c2) {
+    grid[r][c] = 0;
+    c += c < c2 ? 1 : -1;
+  }
+  while (r !== r2) {
+    grid[r][c] = 0;
+    r += r < r2 ? 1 : -1;
+  }
+  grid[r][c] = 0;
+}
+
+/**
+ * A* 길찾기 알고리즘
+ * avoidDanger: true일 경우 플레이어 AI가 경비병 시야/주변 타일에 높은 가중치 부여
+ */
+function findPathAStar(start, goal, avoidDanger = false, dangerMap = null) {
+  const openSet = [{ c: start.c, r: start.r, g: 0, f: heuristic(start, goal), parent: null }];
+  const closedSet = new Set();
+
+  while (openSet.length > 0) {
+    openSet.sort((a, b) => a.f - b.f);
+    const current = openSet.shift();
+    const key = `${current.c},${current.r}`;
+
+    if (current.c === goal.c && current.r === goal.r) {
+      const path = [];
+      let curr = current;
+      while (curr.parent) {
+        path.unshift({ c: curr.c, r: curr.r });
+        curr = curr.parent;
+      }
+      return path;
+    }
+
+    closedSet.add(key);
+
+    const dirs = [
+      { dc: 1, dr: 0 }, { dc: -1, dr: 0 },
+      { dc: 0, dr: 1 }, { dc: 0, dr: -1 }
+    ];
+
+    for (const d of dirs) {
+      const nc = current.c + d.dc;
+      const nr = current.r + d.dr;
+      const nKey = `${nc},${nr}`;
+
+      if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+      if (grid[nr][nc] !== 0) continue; // 벽(1)이나 상자(2)는 통과 불가
+      if (closedSet.has(nKey)) continue;
+
+      let stepCost = 1;
+      if (avoidDanger && dangerMap) {
+        stepCost += dangerMap[nr][nc];
+      }
+
+      const gScore = current.g + stepCost;
+      const existing = openSet.find(n => n.c === nc && n.r === nr);
+
+      if (!existing) {
+        openSet.push({
+          c: nc,
+          r: nr,
+          g: gScore,
+          f: gScore + heuristic({ c: nc, r: nr }, goal),
+          parent: current
+        });
+      } else if (gScore < existing.g) {
+        existing.g = gScore;
+        existing.f = gScore + heuristic({ c: nc, r: nr }, goal);
+        existing.parent = current;
+      }
+    }
+  }
+  return [];
+}
+
+function heuristic(a, b) {
+  return Math.abs(a.c - b.c) + Math.abs(a.r - b.r);
+}
+
+/**
+ * 시야 판정 (Raycasting으로 벽과 상자에 가려지는지 확인)
+ */
+function hasLineOfSight(x1, y1, x2, y2) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.ceil(dist / 6);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const x = x1 + (x2 - x1) * t;
+    const y = y1 + (y2 - y1) * t;
+    const c = Math.floor(x / TILE_SIZE);
+    const r = Math.floor(y / TILE_SIZE);
+    if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
+      if (grid[r][c] === 1 || grid[r][c] === 2) {
+        return false; // 벽 또는 상자에 시야 차단됨
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * 엔티티: 경비병 (FSM: PATROL, CHASE, ATTACK, RETURN)
+ */
+const guard = {
+  x: 0,
+  y: 0,
+  angle: Math.PI,
+  speed: 115,
+  chaseSpeed: 155,
+  viewRange: 230,
+  attackRange: 36,
+  state: 'PATROL', // 'PATROL' | 'CHASE' | 'ATTACK' | 'RETURN'
+  alertGauge: 0,   // 0 ~ 100
+  patrolIndex: 0,
+  waitTimer: 0,
+  path: [],
+  lastKnownPlayerPos: null,
+  loseSightTimer: 0,
+  attackCooldown: 0,
+  decisionReason: '',
+  decisionDetail: ''
+};
+
+/**
+ * 엔티티: 플레이어 AI (잠입 및 출구 탈출)
+ */
+const player = {
+  x: 0,
+  y: 0,
+  speed: 130,
+  path: [],
+  repathTimer: 0,
+  stateText: '잠입 이동'
+};
+
+function tileCenter(c, r) {
+  return {
+    x: c * TILE_SIZE + TILE_SIZE / 2,
+    y: r * TILE_SIZE + TILE_SIZE / 2
+  };
+}
+
+function posToTile(x, y) {
+  return {
+    c: Math.max(0, Math.min(COLS - 1, Math.floor(x / TILE_SIZE))),
+    r: Math.max(0, Math.min(ROWS - 1, Math.floor(y / TILE_SIZE)))
+  };
+}
+
+function resetRound() {
+  const pStart = tileCenter(spawnTile.c, spawnTile.r);
+  player.x = pStart.x;
+  player.y = pStart.y;
+  player.path = [];
+  player.repathTimer = 0;
+
+  const gStartPt = patrolPoints[0] || exitTile;
+  const gStart = tileCenter(gStartPt.c, gStartPt.r);
+  guard.x = gStart.x;
+  guard.y = gStart.y;
+  guard.angle = Math.PI;
+  guard.alertGauge = 0;
+  guard.patrolIndex = 0;
+  guard.waitTimer = 0;
+  guard.path = [];
+  guard.lastKnownPlayerPos = null;
+  guard.loseSightTimer = 0;
+  guard.attackCooldown = 0;
+  changeGuardState('PATROL', '라운드 시작: 출구 주변 순찰 개시', '첫 번째 순찰 거점으로 이동합니다.');
+}
+
+function changeGuardState(newState, reason, detail) {
+  if (guard.state !== newState) {
+    const stateKorean = {
+      PATROL: '순찰',
+      CHASE: '추격',
+      ATTACK: '공격',
+      RETURN: '복귀'
+    };
+    addFsmLog(`${stateKorean[guard.state]} → ${stateKorean[newState]} (${reason})`);
+    guard.state = newState;
+
+    // UI 노드 하이라이트 갱신
+    document.querySelectorAll('.fsm-node').forEach(el => el.classList.remove('active'));
+    const activeNode = document.getElementById(`node-${newState}`);
+    if (activeNode) activeNode.classList.add('active');
+
+    const badge = document.getElementById('fsm-badge');
+    const colors = {
+      PATROL: '#4ade80',
+      CHASE: '#facc15',
+      ATTACK: '#f87171',
+      RETURN: '#c084fc'
+    };
+    badge.textContent = `[${stateKorean[newState]}]`;
+    badge.style.color = colors[newState];
+  }
+  guard.decisionReason = reason;
+  guard.decisionDetail = detail;
+}
+
+/**
+ * 경비병 시야 내 플레이어 감지 여부 확인
+ */
+function canGuardSeePlayer() {
+  const dx = player.x - guard.x;
+  const dy = player.y - guard.y;
+  const dist = Math.hypot(dx, dy);
+
+  if (dist > guard.viewRange) return false;
+
+  const angleToPlayer = Math.atan2(dy, dx);
+  let diff = angleToPlayer - guard.angle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+
+  const halfFovRad = (config.fovDeg * Math.PI / 180) / 2;
+  if (Math.abs(diff) > halfFovRad) return false;
+
+  return hasLineOfSight(guard.x, guard.y, player.x, player.y);
+}
+
+/**
+ * 경비병 FSM 업데이트
+ */
+function updateGuard(dt) {
+  const seesPlayer = canGuardSeePlayer();
+  const distToPlayer = Math.hypot(player.x - guard.x, player.y - guard.y);
+
+  // 경계 게이지 증감 로직
+  if (seesPlayer) {
+    // 거리가 가까울수록 더 빨리 차오름 + 슬라이더 배율 적용
+    const distFactor = 1 + (1 - distToPlayer / guard.viewRange);
+    guard.alertGauge = Math.min(100, guard.alertGauge + 55 * config.alertMultiplier * distFactor * dt);
+    guard.lastKnownPlayerPos = { x: player.x, y: player.y };
+    guard.loseSightTimer = 0;
+  } else {
+    if (guard.state === 'PATROL' || guard.state === 'RETURN') {
+      guard.alertGauge = Math.max(0, guard.alertGauge - 30 * dt);
+    }
+  }
+
+  // FSM 상태별 행동 및 전이 조건
+  switch (guard.state) {
+    case 'PATROL': {
+      if (seesPlayer && guard.alertGauge >= 100) {
+        guard.path = [];
+        changeGuardState('CHASE', '침입자 발각 (경계도 100%)', '플레이어 위치를 향해 추격을 시작합니다.');
+        break;
+      }
+
+      if (seesPlayer) {
+        // 시야에 들어왔지만 아직 게이지가 차오르는 중이면 플레이어 방향 주시
+        guard.angle = Math.atan2(player.y - guard.y, player.x - guard.x);
+        guard.decisionReason = `의심 대상 포착 (경계도 ${Math.round(guard.alertGauge)}%)`;
+        guard.decisionDetail = '시야 내 움직임 감지. 경계도가 100%에 도달하면 추격합니다.';
+        break;
+      }
+
+      const targetPt = patrolPoints[guard.patrolIndex];
+      const targetPos = tileCenter(targetPt.c, targetPt.r);
+      const distToTarget = Math.hypot(targetPos.x - guard.x, targetPos.y - guard.y);
+
+      if (distToTarget < 6) {
+        // 거점 도착 후 대기 시간 동안 주변 두리번거리기
+        guard.waitTimer += dt;
+        guard.angle += Math.sin(guard.waitTimer * 3) * 1.2 * dt;
+        guard.decisionReason = `순찰 거점 경계 대기 (${guard.waitTimer.toFixed(1)}s / ${config.patrolWaitSec.toFixed(1)}s)`;
+        guard.decisionDetail = `'${targetPt.name}'에서 주변 시야를 확보하며 대기 중입니다.`;
+
+        if (guard.waitTimer >= config.patrolWaitSec) {
+          guard.waitTimer = 0;
+          guard.patrolIndex = (guard.patrolIndex + 1) % patrolPoints.length;
+          guard.path = [];
+        }
+      } else {
+        if (guard.path.length === 0) {
+          const startT = posToTile(guard.x, guard.y);
+          guard.path = findPathAStar(startT, targetPt, false);
+        }
+        followPath(guard, guard.speed, dt);
+        guard.decisionReason = `순찰 이동 중 → ${targetPt.name}`;
+        guard.decisionDetail = '시야 내 이상 없음. 출구 방어선을 따라 순회 중입니다.';
+      }
+      break;
+    }
+
+    case 'CHASE': {
+      // 공격 사거리 도달 시 ATTACK 전이
+      if (seesPlayer && distToPlayer <= guard.attackRange) {
+        guard.attackCooldown = 0.25;
+        changeGuardState('ATTACK', '제압 사거리 진입', '플레이어에게 근접 공격을 실행합니다.');
+        break;
+      }
+
+      if (seesPlayer) {
+        guard.loseSightTimer = 0;
+        const gTile = posToTile(guard.x, guard.y);
+        const pTile = posToTile(player.x, player.y);
+        // 주기적 경로 갱신
+        if (guard.path.length === 0 || Math.random() < 0.25) {
+          guard.path = findPathAStar(gTile, pTile, false);
+        }
+        followPath(guard, guard.chaseSpeed, dt);
+        guard.decisionReason = `침입자 추격 중 (거리: ${Math.round(distToPlayer)}px)`;
+        guard.decisionDetail = '시야에 플레이어를 고정하고 최단 경로로 추격합니다.';
+      } else {
+        // 시야를 놓친 경우 마지막 목격 지점으로 이동 후 수색
+        guard.loseSightTimer += dt;
+        if (guard.lastKnownPlayerPos) {
+          const lkTile = posToTile(guard.lastKnownPlayerPos.x, guard.lastKnownPlayerPos.y);
+          const distToLk = Math.hypot(guard.lastKnownPlayerPos.x - guard.x, guard.lastKnownPlayerPos.y - guard.y);
+
+          if (distToLk > 10) {
+            if (guard.path.length === 0) {
+              guard.path = findPathAStar(posToTile(guard.x, guard.y), lkTile, false);
+            }
+            followPath(guard, guard.chaseSpeed, dt);
+            guard.decisionReason = '시야 상실: 마지막 목격 지점 추적';
+            guard.decisionDetail = `상자/벽 뒤로 숨은 플레이어의 마지막 위치를 수색 중 (${guard.loseSightTimer.toFixed(1)}s)`;
+          } else {
+            // 마지막 위치 도착 후 두리번거림
+            guard.angle += 3.5 * dt;
+            guard.decisionReason = '마지막 목격 지점 주변 수색 중';
+            guard.decisionDetail = `침입자 흔적 탐색 중 (${guard.loseSightTimer.toFixed(1)}s / 2.5s)`;
+          }
+        }
+
+        if (guard.loseSightTimer >= 2.5) {
+          guard.alertGauge = 0;
+          guard.path = [];
+          changeGuardState('RETURN', '추격 실패: 침입자 놓침', '출구 방어 순찰 구역으로 복귀합니다.');
+        }
+      }
+      break;
+    }
+
+    case 'ATTACK': {
+      guard.angle = Math.atan2(player.y - guard.y, player.x - guard.x);
+      guard.attackCooldown -= dt;
+      guard.decisionReason = '공격 실행: 침입자 제압 시도!';
+      guard.decisionDetail = '사거리 내 침입자를 타격하여 탈출을 저지합니다.';
+
+      if (distToPlayer > guard.attackRange * 1.35 || !seesPlayer) {
+        guard.path = [];
+        changeGuardState('CHASE', '대상 사거리 이탈', '다시 추격 상태로 전환합니다.');
+        break;
+      }
+
+      if (guard.attackCooldown <= 0) {
+        // 플레이어 제압 성공 -> 라운드 종료 (경비병 승리)
+        stats.caught++;
+        stats.round++;
+        updateStatsUI();
+        addFsmLog('❌ 플레이어 제압 성공! 새 라운드를 시작합니다.');
+        resetRound();
+      }
+      break;
+    }
+
+    case 'RETURN': {
+      // 복귀 도중 다시 플레이어를 발견하면 즉시 대응
+      if (seesPlayer) {
+        guard.alertGauge = Math.min(100, guard.alertGauge + 90 * config.alertMultiplier * dt);
+        if (guard.alertGauge >= 100) {
+          guard.path = [];
+          changeGuardState('CHASE', '복귀 중 침입자 재발견!', '즉시 추격 상태로 전환합니다.');
+          break;
+        }
+      }
+
+      const homePt = patrolPoints[guard.patrolIndex];
+      const homePos = tileCenter(homePt.c, homePt.r);
+      const distHome = Math.hypot(homePos.x - guard.x, homePos.y - guard.y);
+
+      if (distHome < 8) {
+        guard.path = [];
+        guard.waitTimer = 0;
+        changeGuardState('PATROL', '방어 구역 복귀 완료', '정상 순찰 루틴을 재개합니다.');
+      } else {
+        if (guard.path.length === 0) {
+          guard.path = findPathAStar(posToTile(guard.x, guard.y), homePt, false);
+        }
+        followPath(guard, guard.speed, dt);
+        guard.decisionReason = `출구 방어 구역 복귀 중 → ${homePt.name}`;
+        guard.decisionDetail = '경계 해제 후 지정된 초소로 이동하고 있습니다.';
+      }
+      break;
+    }
+  }
+}
+
+/**
+ * 플레이어 AI 업데이트 (경비병 시야를 회피하며 출구로 이동)
+ */
+function updatePlayer(dt) {
+  const exitCenter = tileCenter(exitTile.c, exitTile.r);
+  const distToExit = Math.hypot(exitCenter.x - player.x, exitCenter.y - player.y);
+
+  // 출구 도달 시 탈출 성공!
+  if (distToExit < 16) {
+    stats.escapes++;
+    stats.round++;
+    updateStatsUI();
+    addFsmLog('✅ 플레이어 AI 탈출 성공! (EXIT 도달)');
+    resetRound();
+    return;
+  }
+
+  player.repathTimer -= dt;
+  const guardSees = canGuardSeePlayer();
+
+  // 주기적으로 또는 발각 시 위험도 기반 경로 재탐색
+  if (player.path.length === 0 || player.repathTimer <= 0 || guardSees) {
+    player.repathTimer = guardSees ? 0.25 : 0.45;
+    const dangerMap = buildDangerMap();
+    const pTile = posToTile(player.x, player.y);
+    const newPath = findPathAStar(pTile, exitTile, true, dangerMap);
+    if (newPath && newPath.length > 0) {
+      player.path = newPath;
+    }
+  }
+
+  // 발각되어 추격당할 때는 전력 질주, 평소엔 은밀 이동
+  const currentSpeed = (guard.state === 'CHASE' || guard.state === 'ATTACK')
+    ? player.speed * 1.15
+    : player.speed;
+
+  followPath(player, currentSpeed, dt, false);
+}
+
+/**
+ * 경비병 위치 및 시야각을 반영한 위험도 히트맵 생성 (플레이어 AI 회피용)
+ */
+function buildDangerMap() {
+  const dMap = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  const halfFovRad = (config.fovDeg * Math.PI / 180) / 2;
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (grid[r][c] !== 0) continue;
+      const center = tileCenter(c, r);
+      const dx = center.x - guard.x;
+      const dy = center.y - guard.y;
+      const dist = Math.hypot(dx, dy);
+
+      // 경비병 근접 반경 페널티
+      if (dist < 140) {
+        dMap[r][c] += (140 - dist) * 0.25;
+      }
+
+      // 경비병 시야 부채꼴 내부이고 장애물에 가려지지 않은 타일에는 높은 페널티
+      if (dist < guard.viewRange + 20) {
+        const ang = Math.atan2(dy, dx);
+        let diff = ang - guard.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        if (Math.abs(diff) <= halfFovRad + 0.15) {
+          if (hasLineOfSight(guard.x, guard.y, center.x, center.y)) {
+            dMap[r][c] += 45; // 상자 뒤(가려진 곳)는 페널티가 없으므로 자연스럽게 엄폐 경로 선택
+          }
+        }
+      }
+    }
+  }
+  return dMap;
+}
+
+/**
+ * 경로 따라가기 유틸리티
+ */
+function followPath(entity, speed, dt, updateAngle = true) {
+  if (!entity.path || entity.path.length === 0) return;
+
+  const nextTile = entity.path[0];
+  const target = tileCenter(nextTile.c, nextTile.r);
+  const dx = target.x - entity.x;
+  const dy = target.y - entity.y;
+  const dist = Math.hypot(dx, dy);
+
+  if (dist < 4) {
+    entity.x = target.x;
+    entity.y = target.y;
+    entity.path.shift();
+  } else {
+    const moveAngle = Math.atan2(dy, dx);
+    if (updateAngle) {
+      // 부드러운 회전 보간
+      let diff = moveAngle - entity.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      entity.angle += diff * Math.min(1, 10 * dt);
+    }
+    entity.x += Math.cos(moveAngle) * speed * dt;
+    entity.y += Math.sin(moveAngle) * speed * dt;
+  }
+}
+
+/**
+ * 렌더링 루프
+ */
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 1. 맵 타일 (바닥, 벽, 상자)
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = c * TILE_SIZE;
+      const y = r * TILE_SIZE;
+      const tile = grid[r][c];
+
+      if (tile === 0) {
+        // 바닥 및 그리드 선
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        ctx.strokeStyle = '#273549';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+      } else if (tile === 1) {
+        // 벽
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+      } else if (tile === 2) {
+        // 바닥 위에 상자
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+        // 상자 대각선 디테일
+        ctx.beginPath();
+        ctx.moveTo(x + 4, y + 4);
+        ctx.lineTo(x + TILE_SIZE - 4, y + TILE_SIZE - 4);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 2. 출구(EXIT) 표시
+  const exitPos = tileCenter(exitTile.c, exitTile.r);
+  ctx.fillStyle = 'rgba(74, 222, 128, 0.25)';
+  ctx.fillRect(exitTile.c * TILE_SIZE + 2, exitTile.r * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  ctx.strokeStyle = '#4ade80';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(exitTile.c * TILE_SIZE + 2, exitTile.r * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  ctx.fillStyle = '#4ade80';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('EXIT', exitPos.x, exitPos.y + 4);
+
+  // 3. 순찰 거점 표시
+  patrolPoints.forEach((pt, idx) => {
+    const pos = tileCenter(pt.c, pt.r);
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = idx === guard.patrolIndex ? '#facc15' : '#64748b';
+    ctx.fill();
+  });
+
+  // 4. 플레이어 AI 예상 경로 시각화
+  if (player.path.length > 0) {
+    ctx.beginPath();
+    ctx.moveTo(player.x, player.y);
+    player.path.forEach(pt => {
+      const cPos = tileCenter(pt.c, pt.r);
+      ctx.lineTo(cPos.x, cPos.y);
+    });
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 5. 경비병 시야각(FOV) 레이캐스팅 시각화 (벽/상자에 막히는 실제 시야)
+  drawGuardFOV();
+
+  // 6. 플레이어 AI 렌더링
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, 11, 0, Math.PI * 2);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 7. 경비병 AI 렌더링
+  const stateColors = {
+    PATROL: '#4ade80',
+    CHASE: '#facc15',
+    ATTACK: '#ef4444',
+    RETURN: '#c084fc'
+  };
+  ctx.beginPath();
+  ctx.arc(guard.x, guard.y, 13, 0, Math.PI * 2);
+  ctx.fillStyle = '#dc2626';
+  ctx.fill();
+  ctx.strokeStyle = stateColors[guard.state];
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // 경비병 시선 방향 표시선
+  ctx.beginPath();
+  ctx.moveTo(guard.x, guard.y);
+  ctx.lineTo(guard.x + Math.cos(guard.angle) * 18, guard.y + Math.sin(guard.angle) * 18);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // 공격 상태일 때 공격 범위 링 표시
+  if (guard.state === 'ATTACK') {
+    ctx.beginPath();
+    ctx.arc(guard.x, guard.y, guard.attackRange, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+function drawGuardFOV() {
+  const halfFovRad = (config.fovDeg * Math.PI / 180) / 2;
+  const rayCount = 45;
+  const startAngle = guard.angle - halfFovRad;
+  const endAngle = guard.angle + halfFovRad;
+
+  ctx.beginPath();
+  ctx.moveTo(guard.x, guard.y);
+
+  for (let i = 0; i <= rayCount; i++) {
+    const rayAngle = startAngle + (endAngle - startAngle) * (i / rayCount);
+    let hitX = guard.x + Math.cos(rayAngle) * guard.viewRange;
+    let hitY = guard.y + Math.sin(rayAngle) * guard.viewRange;
+
+    // 벽이나 상자에 닿는지 탐색
+    const steps = 40;
+    for (let s = 1; s <= steps; s++) {
+      const dist = (guard.viewRange * s) / steps;
+      const tx = guard.x + Math.cos(rayAngle) * dist;
+      const ty = guard.y + Math.sin(rayAngle) * dist;
+      const c = Math.floor(tx / TILE_SIZE);
+      const r = Math.floor(ty / TILE_SIZE);
+      if (c < 0 || c >= COLS || r < 0 || r >= ROWS || grid[r][c] === 1 || grid[r][c] === 2) {
+        hitX = tx;
+        hitY = ty;
+        break;
+      }
+    }
+    ctx.lineTo(hitX, hitY);
+  }
+
+  ctx.closePath();
+
+  if (guard.state === 'CHASE' || guard.state === 'ATTACK') {
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+  } else if (guard.alertGauge > 0) {
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+  } else {
+    ctx.fillStyle = 'rgba(74, 222, 128, 0.14)';
+  }
+  ctx.fill();
+}
+
+/**
+ * 오른쪽 UI 실시간 동기화
+ */
+function updateDecisionUI() {
+  const pct = Math.round(guard.alertGauge);
+  document.getElementById('alert-percent').textContent = `${pct}%`;
+  document.getElementById('alert-bar').style.width = `${pct}%`;
+
+  document.getElementById('decision-reason').textContent = guard.decisionReason;
+  document.getElementById('decision-detail').textContent = guard.decisionDetail;
+}
+
+/**
+ * 메인 게임 루프
+ */
+let lastTime = performance.now();
+function gameLoop(now) {
+  const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  // 배속 처리
+  for (let i = 0; i < config.simSpeed; i++) {
+    updateGuard(rawDt);
+    updatePlayer(rawDt);
+  }
+
+  draw();
+  updateDecisionUI();
+  requestAnimationFrame(gameLoop);
+}
+
+// 초기화 및 실행
+generateValidMap();
+resetRound();
+updateStatsUI();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>

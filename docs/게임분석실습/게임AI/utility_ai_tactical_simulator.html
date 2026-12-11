@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>게임 AI 의사결정 아키텍처 & 2D 탑뷰 전술 시뮬레이터</title>
+<style>
+  :root {
+    --bg-dark: #0f172a;
+    --bg-panel: #1e293b;
+    --bg-card: #273549;
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --accent-blue: #38bdf8;
+    --accent-green: #4ade80;
+    --accent-amber: #fbbf24;
+    --accent-red: #f87171;
+    --border-color: #334155;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    line-height: 1.6;
+    padding: 20px;
+  }
+  .container {
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  header h1 {
+    font-size: 1.8rem;
+    color: var(--accent-blue);
+    margin-bottom: 6px;
+  }
+  header p {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  /* 이론 비교 섹션 */
+  .theory-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  @media (max-width: 900px) {
+    .theory-grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .card h2 {
+    font-size: 1.15rem;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .badge {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-weight: bold;
+  }
+  .badge-fsm { background: #3b82f633; color: #60a5fa; border: 1px solid #3b82f6; }
+  .badge-bt { background: #10b98133; color: #34d399; border: 1px solid #10b981; }
+  .badge-util { background: #f59e0b33; color: #fbbf24; border: 1px solid #f59e0b; }
+  .card p { font-size: 0.9rem; color: #cbd5e1; margin-bottom: 10px; }
+  .card ul { padding-left: 18px; font-size: 0.85rem; color: var(--text-muted); }
+  .card ul li { margin-bottom: 4px; }
+
+  /* 시뮬레이터 메인 레이아웃 */
+  .sim-wrapper {
+    display: grid;
+    grid-template-columns: 640px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1120px) {
+    .sim-wrapper { grid-template-columns: 1fr; }
+  }
+  .canvas-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  canvas {
+    background: #0b1120;
+    border: 2px solid #475569;
+    border-radius: 6px;
+    cursor: pointer;
+    max-width: 100%;
+    height: auto;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+    width: 100%;
+    justify-content: center;
+  }
+  button {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid #475569;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button:hover:not(:disabled) {
+    background: #334155;
+    border-color: var(--accent-blue);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  button.primary {
+    background: #0284c7;
+    border-color: #38bdf8;
+  }
+  button.primary:hover:not(:disabled) {
+    background: #0369a1;
+  }
+  button.danger {
+    background: #b91c1c;
+    border-color: #f87171;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 12px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+  /* 우측 대시보드 & 로그 */
+  .dash-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .status-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .stat-box {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .stat-label { font-size: 0.75rem; color: var(--text-muted); }
+  .stat-val { font-size: 1.1rem; font-weight: bold; margin-top: 2px; }
+
+  .score-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .score-panel h3 {
+    font-size: 1rem;
+    color: var(--accent-amber);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.83rem;
+  }
+  th, td {
+    padding: 6px 8px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color);
+  }
+  th { color: var(--text-muted); font-weight: 600; }
+  tr.selected-row {
+    background: #f59e0b22;
+    color: #fde68a;
+    font-weight: bold;
+  }
+  .bar-wrap {
+    width: 100%;
+    background: #0f172a;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent-amber);
+    transition: width 0.3s;
+  }
+
+  .log-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .log-panel h3 {
+    font-size: 0.95rem;
+    color: var(--accent-blue);
+    margin-bottom: 8px;
+  }
+  #logBox {
+    height: 210px;
+    overflow-y: auto;
+    background: #0b1120;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 10px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+  .log-entry { margin-bottom: 4px; }
+  .log-turn { color: #38bdf8; font-weight: bold; }
+  .log-warn { color: #fbbf24; }
+  .log-atk { color: #f87171; }
+  .log-move { color: #4ade80; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>게임 AI 의사결정 아키텍처 & 2D 탑뷰 Utility AI 턴제 시뮬레이터</h1>
+    <p>FSM · Behavior Tree · Utility AI 개념 비교 및 경비병 전술 의사결정 실시간 시각화</p>
+  </header>
+
+  <!-- 1. 개념 비교 카드 -->
+  <section class="theory-grid">
+    <div class="card">
+      <h2>1. FSM (유한 상태 기계) <span class="badge badge-fsm">상태 전이</span></h2>
+      <p><strong>Finite State Machine:</strong> 한 번에 하나의 상태(순찰, 추적, 공격 등)만 가지며, 특정 조건이 충족되면 다른 상태로 전이합니다.</p>
+      <ul>
+        <li><strong>장점:</strong> 구조가 직관적이고 구현 및 디버깅이 매우 쉽습니다.</li>
+        <li><strong>단점:</strong> 상태와 조건이 늘어나면 전이 선이 거미줄처럼 얽히는 '상태 폭발(State Explosion)'이 발생합니다.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>2. BT (행동 트리) <span class="badge badge-bt">계층 구조</span></h2>
+      <p><strong>Behavior Tree:</strong> 루트(Root)에서 시작해 Selector(선택), Sequence(순차) 노드를 탐색하며 실행할 행동을 결정하는 트리 구조입니다.</p>
+      <ul>
+        <li><strong>장점:</strong> 모듈화가 뛰어나 행동 재사용이 쉽고, 우선순위가 명확해 AAA 게임에서 널리 쓰입니다.</li>
+        <li><strong>단점:</strong> 매 틱마다 트리를 순회하며, 수치 기반의 미묘한 상황 저울질에는 한계가 있습니다.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>3. Utility AI (효용 기반 AI) <span class="badge badge-util">점수 최적화</span></h2>
+      <p><strong>Utility System:</strong> 현재 상황의 변수(거리, 엄폐 여부, 체력, 경계 상태 등)를 수학 공식으로 정규화해 각 행동/위치의 <strong>효용 점수(Score)</strong>를 계산하고 최고점을 선택합니다.</p>
+      <ul>
+        <li><strong>장점:</strong> 0~100점 사이의 연속적인 판단이 가능해 인간처럼 유연하고 전술적인 AI를 만듭니다.</li>
+        <li><strong>단점:</strong> 가중치(Weight)와 평가 곡선 밸런싱에 세밀한 튜닝이 필요합니다.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2. 인터랙티브 시뮬레이터 -->
+  <section class="sim-wrapper">
+    <div class="canvas-panel">
+      <canvas id="gameCanvas" width="600" height="600"></canvas>
+      <div class="controls">
+        <button id="btnPlayerMove" class="primary">플레이어 이동 모드 (타일 클릭)</button>
+        <button id="btnPlayerShoot">플레이어 사격 (경비병 공격)</button>
+        <button id="btnGuardTurn" class="primary" disabled>경비병 AI 턴 실행 ▶</button>
+        <button id="btnReset" class="danger">맵 초기화</button>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> 플레이어 (P)</div>
+        <div class="legend-item"><span class="dot" style="background:#f87171;"></span> 경비병 AI (G)</div>
+        <div class="legend-item"><span class="dot" style="background:#64748b;"></span> 엄폐물 (벽/장애물)</div>
+        <div class="legend-item"><span class="dot" style="background:#fbbf2466; border:1px solid #fbbf24;"></span> 이동 가능 / 후보 타일</div>
+        <div class="legend-item"><span class="dot" style="background:#4ade8055; border:1px solid #4ade80;"></span> 최고 점수 엄폐 위치</div>
+      </div>
+    </div>
+
+    <div class="dash-panel">
+      <div class="status-bar">
+        <div class="stat-box">
+          <div class="stat-label">현재 턴 / 차례</div>
+          <div class="stat-val" id="turnDisplay">1턴 (플레이어)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">플레이어 HP</div>
+          <div class="stat-val" style="color:var(--accent-blue);" id="playerHpDisplay">100 / 100</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">경비병 HP / 경계</div>
+          <div class="stat-val" style="color:var(--accent-red);" id="guardHpDisplay">100 / 미발견</div>
+        </div>
+      </div>
+
+      <div class="score-panel">
+        <h3>
+          <span>Utility AI 행동 및 위치 효용 점수표</span>
+          <span style="font-size:0.78rem; color:var(--text-muted);">최고점 행동 자동 선택</span>
+        </h3>
+        <table>
+          <thead>
+            <tr>
+              <th>후보 행동 / 목표 좌표</th>
+              <th>엄폐율</th>
+              <th>사격각</th>
+              <th>거리효율</th>
+              <th>총점</th>
+            </tr>
+          </thead>
+          <tbody id="scoreTableBody">
+            <tr><td colspan="5" style="text-align:center; color:var(--text-muted);">시뮬레이션을 진행하면 AI의 실시간 점수 계산이 표시됩니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="log-panel">
+        <h3>전술 의사결정 & 턴제 전투 로그</h3>
+        <div id="logBox"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const GRID_SIZE = 12;
+const TILE_SIZE = 50;
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// 게임 상태 변수
+let turnCount = 1;
+let currentTurn = 'PLAYER'; // 'PLAYER' | 'GUARD' | 'GAMEOVER'
+let playerMode = 'MOVE'; // 'MOVE'
+
+let player = { x: 1, y: 10, hp: 100, maxHp: 100 };
+let guard = {
+  x: 10, y: 2, hp: 100, maxHp: 100,
+  alerted: false,       // 플레이어 발견 여부
+  warningFired: false,  // 경고 사격 완료 여부
+  visionRange: 7,
+  moveRange: 3
+};
+
+// 엄폐물 좌표 (x, y)
+let covers = [
+  {x: 3, y: 8}, {x: 4, y: 8},
+  {x: 2, y: 4}, {x: 3, y: 4},
+  {x: 6, y: 6}, {x: 6, y: 5},
+  {x: 8, y: 3}, {x: 8, y: 4},
+  {x: 9, y: 8}, {x: 8, y: 8}
+];
+
+let candidateTiles = []; // AI가 평가한 타일 목록
+let bestMoveTile = null;
+let lastShotLine = null; // {x1, y1, x2, y2, type: 'WARNING'|'ATTACK'|'PLAYER'}
+
+function isCover(x, y) {
+  return covers.some(c => c.x === x && c.y === y);
+}
+
+function isOccupied(x, y) {
+  return (player.x === x && player.y === y) || (guard.x === x && guard.y === y) || isCover(x, y);
+}
+
+function dist(x1, y1, x2, y2) {
+  return Math.hypot(x2 - x1, y2 - y1);
+}
+
+function manhattan(x1, y1, x2, y2) {
+  return Math.abs(x2 - x1) + Math.abs(y2 - y1);
+}
+
+// 시야선(Line of Sight) 체크: 브레젠험 알고리즘 기반 장애물 판정
+function hasLineOfSight(x0, y0, x1, y1) {
+  let dx = Math.abs(x1 - x0);
+  let dy = Math.abs(y1 - y0);
+  let sx = (x0 < x1) ? 1 : -1;
+  let sy = (y0 < y1) ? 1 : -1;
+  let err = dx - dy;
+
+  let cx = x0;
+  let cy = y0;
+
+  while (true) {
+    if (cx === x1 && cy === y1) return true;
+    if (!(cx === x0 && cy === y0) && isCover(cx, cy)) {
+      return false; // 중간에 엄폐물이 시야를 가림
+    }
+    let e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; cx += sx; }
+    if (e2 < dx) { err += dx; cy += sy; }
+  }
+}
+
+// 특정 타일(tx, ty)이 위협원(px, py)으로부터 엄폐를 제공받는지 계산 (0 ~ 100점)
+function evaluateCoverScore(tx, ty, px, py) {
+  let score = 0;
+  const dirs = [{dx:1,dy:0}, {dx:-1,dy:0}, {dx:0,dy:1}, {dx:0,dy:-1}];
+  const toPlayerX = px - tx;
+  const toPlayerY = py - ty;
+  const len = Math.hypot(toPlayerX, toPlayerY) || 1;
+  const nx = toPlayerX / len;
+  const ny = toPlayerY / len;
+
+  for (let d of dirs) {
+    const cx = tx + d.dx;
+    const cy = ty + d.dy;
+    if (cx >= 0 && cx < GRID_SIZE && cy >= 0 && cy < GRID_SIZE && isCover(cx, cy)) {
+      // 엄폐물 방향과 플레이어 방향의 내적(dot product)이 양수면 플레이어 방향을 막아주는 유효 엄폐물!
+      const dot = d.dx * nx + d.dy * ny;
+      if (dot > 0.3) {
+        score = Math.max(score, Math.round(dot * 100));
+      } else {
+        score = Math.max(score, 25); // 측면 엄폐
+      }
+    }
+  }
+  return score;
+}
+
+// 로그 출력 함수
+function addLog(msg, cls = '') {
+  const logBox = document.getElementById('logBox');
+  const div = document.createElement('div');
+  div.className = 'log-entry ' + cls;
+  div.innerHTML = `<span class="log-turn">[${turnCount}턴]</span> ${msg}`;
+  logBox.appendChild(div);
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+// UI 상태 업데이트
+function updateUI() {
+  const turnText = currentTurn === 'PLAYER' ? `${turnCount}턴 (플레이어)` :
+                   currentTurn === 'GUARD' ? `${turnCount}턴 (경비병 AI)` : '전투 종료';
+  document.getElementById('turnDisplay').textContent = turnText;
+  document.getElementById('playerHpDisplay').textContent = `${player.hp} / ${player.maxHp}`;
+  const stateStr = !guard.alerted ? '순찰(미발견)' : (!guard.warningFired ? '발견!' : '전투태세');
+  document.getElementById('guardHpDisplay').textContent = `${guard.hp} / ${stateStr}`;
+
+  document.getElementById('btnPlayerMove').disabled = (currentTurn !== 'PLAYER');
+  document.getElementById('btnPlayerShoot').disabled = (currentTurn !== 'PLAYER');
+  document.getElementById('btnGuardTurn').disabled = (currentTurn !== 'GUARD');
+}
+
+// 플레이어 턴 종료 -> 경비병 턴 전환
+function endPlayerTurn() {
+  if (guard.hp <= 0) {
+    currentTurn = 'GAMEOVER';
+    addLog('경비병을 제압했습니다! 플레이어 승리!', 'log-move');
+    updateUI();
+    draw();
+    return;
+  }
+  currentTurn = 'GUARD';
+  updateUI();
+  draw();
+  // 0.4초 후 자동으로 경비병 AI 턴 실행 (버튼으로도 수동 실행 가능)
+  setTimeout(() => {
+    if (currentTurn === 'GUARD') executeGuardUtilityAI();
+  }, 450);
+}
+
+// ==========================================
+// 핵심: 경비병 Utility AI 의사결정 엔진
+// ==========================================
+function executeGuardUtilityAI() {
+  if (currentTurn !== 'GUARD') return;
+  lastShotLine = null;
+  candidateTiles = [];
+  bestMoveTile = null;
+
+  const dToPlayer = dist(guard.x, guard.y, player.x, player.y);
+  const canSeePlayer = (dToPlayer <= guard.visionRange) && hasLineOfSight(guard.x, guard.y, player.x, player.y);
+
+  // 1단계: 플레이어 최초 발견 시 -> 경고 사격(Warning Shot) 최우선 실행
+  if (!guard.alerted && canSeePlayer) {
+    guard.alerted = true;
+    guard.warningFired = true;
+
+    // 점수표에 경고 사격 효용 100점 표시
+    renderScoreTable([
+      { label: '⚠️ 경고 사격 (최초 발견 프로토콜)', cover: '-', los: '확보', dist: dToPlayer.toFixed(1), total: 100, selected: true },
+      { label: '엄폐물 탐색 및 이동', cover: 60, los: '유지', dist: dToPlayer.toFixed(1), total: 72, selected: false },
+      { label: '제자리 정밀 사격', cover: 0, los: '확보', dist: dToPlayer.toFixed(1), total: 55, selected: false }
+    ]);
+
+    // 플레이어 바로 옆 타일로 경고 사격 연출
+    lastShotLine = {
+      x1: guard.x, y1: guard.y,
+      x2: Math.min(GRID_SIZE - 1, player.x + 1), y2: player.y,
+      type: 'WARNING'
+    };
+
+    addLog(`경비병이 플레이어를 발견했습니다! (거리: ${dToPlayer.toFixed(1)})`, 'log-warn');
+    addLog(`<b>[Utility AI: 경고 사격 100점]</b> 허공에 경고 사격을 발사하며 전투 태세에 돌입합니다!`, 'log-warn');
+
+    finishGuardTurn();
+    return;
+  }
+
+  // 이미 공격받았거나 시야에 들어왔다면 경계 상태 활성화
+  if (canSeePlayer) guard.alerted = true;
+
+  // 2단계: 미발견 상태면 순찰(Patrol)
+  if (!guard.alerted) {
+    const patrolDirs = [{dx:-1,dy:0}, {dx:0,dy:1}, {dx:1,dy:0}, {dx:0,dy:-1}];
+    for (let d of patrolDirs) {
+      let nx = guard.x + d.dx;
+      let ny = guard.y + d.dy;
+      if (nx >= 0 && nx < GRID_SIZE && ny >= 0 && ny < GRID_SIZE && !isOccupied(nx, ny)) {
+        guard.x = nx;
+        guard.y = ny;
+        break;
+      }
+    }
+    renderScoreTable([
+      { label: `순찰 이동 (${guard.x}, ${guard.y})`, cover: 0, los: '미발견', dist: '-', total: 50, selected: true }
+    ]);
+    addLog(`경비병이 구역을 순찰 중입니다. 현재 위치 (${guard.x}, ${guard.y})`);
+    finishGuardTurn();
+    return;
+  }
+
+  // 3단계: 전투 태세(Alerted) -> 주변 이동 가능 타일들의 전술 효용 점수(Utility Score) 계산
+  // 현재 위치 + 이동 반경(moveRange) 내 모든 빈 타일 평가
+  let evaluations = [];
+
+  for (let y = 0; y < GRID_SIZE; y++) {
+    for (let x = 0; x < GRID_SIZE; x++) {
+      const moveCost = manhattan(guard.x, guard.y, x, y);
+      if (moveCost > guard.moveRange) continue;
+      if ((x !== guard.x || y !== guard.y) && isOccupied(x, y)) continue;
+
+      // 세부 효용 요소 계산 (0 ~ 100 스케일)
+      // (A) 엄폐 안전도 (가중치 0.45): 플레이어로부터 엄폐물을 끼고 있는가?
+      const coverScore = evaluateCoverScore(x, y, player.x, player.y);
+
+      // (B) 사격각 확보 (가중치 0.35): 해당 위치에서 플레이어를 공격할 수 있는가?
+      const canAttackFromHere = hasLineOfSight(x, y, player.x, player.y);
+      const losScore = canAttackFromHere ? 100 : 15;
+
+      // (C) 적정 교전 거리 효용 (가중치 0.20): 이상적인 사거리(4~6타일)에 가까울수록 높은 점수
+      const newDist = dist(x, y, player.x, player.y);
+      const idealDist = 5.0;
+      const distDiff = Math.abs(newDist - idealDist);
+      const distScore = Math.max(0, Math.round(100 - distDiff * 18));
+
+      // 종합 Utility 점수 산출
+      const totalScore = Math.round(coverScore * 0.45 + losScore * 0.35 + distScore * 0.20);
+
+      const isCurrent = (x === guard.x && y === guard.y);
+      evaluations.push({
+        x, y,
+        label: isCurrent ? `현재 위치 유지 (${x}, ${y})` : `엄폐 이동 (${x}, ${y})`,
+        cover: coverScore,
+        los: canAttackFromHere ? '사격가능' : '시야차단',
+        dist: newDist.toFixed(1),
+        total: totalScore,
+        canAttack: canAttackFromHere
+      });
+    }
+  }
+
+  // 점수 내림차순 정렬
+  evaluations.sort((a, b) => b.total - a.total);
+  const topCandidates = evaluations.slice(0, 5);
+  topCandidates.forEach((item, idx) => item.selected = (idx === 0));
+  renderScoreTable(topCandidates);
+
+  candidateTiles = evaluations.filter(e => e.cover >= 50);
+  const best = evaluations[0];
+  bestMoveTile = { x: best.x, y: best.y };
+
+  // 최고 점수 위치로 이동 실행
+  if (best.x !== guard.x || best.y !== guard.y) {
+    guard.x = best.x;
+    guard.y = best.y;
+    addLog(`<b>[Utility AI: 최고점 ${best.total}점]</b> 안전 엄폐 위치 (${best.x}, ${best.y})로 전술 이동! (엄폐율 ${best.cover}%)`, 'log-move');
+  } else {
+    addLog(`<b>[Utility AI: 최고점 ${best.total}점]</b> 현재 위치 (${best.x}, ${best.y})가 최적의 엄폐 사격 지점입니다.`, 'log-move');
+  }
+
+  // 이동 후 사격각이 확보되면 공격 수행
+  if (hasLineOfSight(guard.x, guard.y, player.x, player.y)) {
+    const playerCover = evaluateCoverScore(player.x, player.y, guard.x, guard.y);
+    const hitChance = Math.max(25, 85 - Math.round(playerCover * 0.5));
+    const roll = Math.random() * 100;
+
+    lastShotLine = { x1: guard.x, y1: guard.y, x2: player.x, y2: player.y, type: 'ATTACK' };
+
+    if (roll <= hitChance) {
+      const dmg = 25;
+      player.hp = Math.max(0, player.hp - dmg);
+      addLog(`경비병이 엄폐 사격으로 플레이어에게 <b>${dmg} 피해</b>를 입혔습니다! (명중률 ${hitChance}%)`, 'log-atk');
+    } else {
+      addLog(`경비병의 사격이 빗나갔습니다! (명중률 ${hitChance}%, 플레이어 엄폐율 ${playerCover}%)`, 'log-warn');
+    }
+  } else {
+    addLog(`시야가 차단되어 이번 턴에는 재정비만 수행합니다.`);
+  }
+
+  finishGuardTurn();
+}
+
+function finishGuardTurn() {
+  if (player.hp <= 0) {
+    currentTurn = 'GAMEOVER';
+    addLog('플레이어가 쓰러졌습니다! 경비병 AI 승리!', 'log-atk');
+    updateUI();
+    draw();
+    return;
+  }
+  turnCount++;
+  currentTurn = 'PLAYER';
+  updateUI();
+  draw();
+}
+
+// 효용 점수 테이블 렌더링
+function renderScoreTable(rows) {
+  const tbody = document.getElementById('scoreTableBody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    if (r.selected) tr.className = 'selected-row';
+    tr.innerHTML = `
+      <td>${r.selected ? '★ ' : ''}${r.label}</td>
+      <td>${typeof r.cover === 'number' ? r.cover + '점' : r.cover}</td>
+      <td>${r.los}</td>
+      <td>${r.dist}</td>
+      <td>
+        <div>${r.total}점</div>
+        <div class="bar-wrap"><div class="bar-fill" style="width:${r.total}%"></div></div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ==========================================
+// 캔버스 렌더링
+// ==========================================
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 1. 그리드 및 이동 가능 범위 표시
+  for (let y = 0; y < GRID_SIZE; y++) {
+    for (let x = 0; x < GRID_SIZE; x++) {
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+
+      // 플레이어 턴일 때 이동 가능 타일 하이라이트 (맨해튼 거리 3 이내)
+      if (currentTurn === 'PLAYER' && !isOccupied(x, y)) {
+        if (manhattan(player.x, player.y, x, y) <= 3) {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+          ctx.fillRect(x * TILE_SIZE + 1, y * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        }
+      }
+    }
+  }
+
+  // 2. AI가 탐색한 엄폐 후보 타일 표시
+  candidateTiles.forEach(t => {
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+    ctx.fillRect(t.x * TILE_SIZE + 2, t.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  });
+
+  // 3. AI가 최종 선택한 최고점 엄폐 타일 강조
+  if (bestMoveTile) {
+    ctx.fillStyle = 'rgba(74, 222, 128, 0.25)';
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 2;
+    ctx.fillRect(bestMoveTile.x * TILE_SIZE + 2, bestMoveTile.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    ctx.strokeRect(bestMoveTile.x * TILE_SIZE + 2, bestMoveTile.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  }
+
+  // 4. 엄폐물 그리기
+  covers.forEach(c => {
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(c.x * TILE_SIZE + 4, c.y * TILE_SIZE + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(c.x * TILE_SIZE + 4, c.y * TILE_SIZE + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('엄폐', c.x * TILE_SIZE + TILE_SIZE / 2, c.y * TILE_SIZE + TILE_SIZE / 2 + 4);
+  });
+
+  // 5. 경비병 시야 범위 원 표시
+  ctx.beginPath();
+  ctx.arc(
+    guard.x * TILE_SIZE + TILE_SIZE / 2,
+    guard.y * TILE_SIZE + TILE_SIZE / 2,
+    guard.visionRange * TILE_SIZE,
+    0, Math.PI * 2
+  );
+  ctx.strokeStyle = guard.alerted ? 'rgba(248, 113, 113, 0.25)' : 'rgba(251, 191, 36, 0.18)';
+  ctx.setLineDash([5, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 6. 플레이어 그리기
+  drawUnit(player.x, player.y, '#38bdf8', 'P');
+
+  // 7. 경비병 AI 그리기
+  drawUnit(guard.x, guard.y, '#f87171', 'G');
+
+  // 8. 사격 궤적 표시
+  if (lastShotLine) {
+    ctx.beginPath();
+    ctx.moveTo(lastShotLine.x1 * TILE_SIZE + TILE_SIZE / 2, lastShotLine.y1 * TILE_SIZE + TILE_SIZE / 2);
+    ctx.lineTo(lastShotLine.x2 * TILE_SIZE + TILE_SIZE / 2, lastShotLine.y2 * TILE_SIZE + TILE_SIZE / 2);
+    ctx.strokeStyle = lastShotLine.type === 'WARNING' ? '#fbbf24' :
+                      lastShotLine.type === 'PLAYER' ? '#38bdf8' : '#f87171';
+    ctx.lineWidth = 3;
+    ctx.setLineDash(lastShotLine.type === 'WARNING' ? [6, 4] : []);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawUnit(gx, gy, color, label) {
+  const cx = gx * TILE_SIZE + TILE_SIZE / 2;
+  const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, cx, cy + 5);
+}
+
+// ==========================================
+// 사용자 입력 이벤트
+// ==========================================
+canvas.addEventListener('click', (e) => {
+  if (currentTurn !== 'PLAYER') return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const gx = Math.floor(((e.clientX - rect.left) * scaleX) / TILE_SIZE);
+  const gy = Math.floor(((e.clientY - rect.top) * scaleY) / TILE_SIZE);
+
+  if (gx < 0 || gx >= GRID_SIZE || gy < 0 || gy >= GRID_SIZE) return;
+  if (isOccupied(gx, gy)) {
+    addLog('해당 타일로는 이동할 수 없습니다 (장애물 또는 유닛 위치).');
+    return;
+  }
+
+  const distMove = manhattan(player.x, player.y, gx, gy);
+  if (distMove > 3) {
+    addLog('플레이어는 한 턴에 최대 3칸(파란색 영역)까지 이동할 수 있습니다.');
+    return;
+  }
+
+  player.x = gx;
+  player.y = gy;
+  lastShotLine = null;
+  addLog(`플레이어가 (${gx}, ${gy}) 위치로 이동했습니다.`, 'log-move');
+  endPlayerTurn();
+});
+
+document.getElementById('btnPlayerShoot').addEventListener('click', () => {
+  if (currentTurn !== 'PLAYER') return;
+  if (!hasLineOfSight(player.x, player.y, guard.x, guard.y)) {
+    addLog('엄폐물에 가려져 경비병에게 사격할 수 없습니다! 시야가 트인 곳으로 이동하세요.');
+    return;
+  }
+
+  // 플레이어가 먼저 공격하면 경비병도 즉시 플레이어 위치를 인지함
+  guard.alerted = true;
+  const guardCover = evaluateCoverScore(guard.x, guard.y, player.x, player.y);
+  const hitChance = Math.max(25, 85 - Math.round(guardCover * 0.5));
+  lastShotLine = { x1: player.x, y1: player.y, x2: guard.x, y2: guard.y, type: 'PLAYER' };
+
+  if (Math.random() * 100 <= hitChance) {
+    const dmg = 30;
+    guard.hp = Math.max(0, guard.hp - dmg);
+    addLog(`플레이어 사격 명중! 경비병에게 <b>${dmg} 피해</b> (명중률 ${hitChance}%, 경비병 엄폐율 ${guardCover}%)`, 'log-move');
+  } else {
+    addLog(`플레이어의 사격이 경비병의 엄폐물에 막혔습니다! (명중률 ${hitChance}%)`, 'log-warn');
+  }
+
+  endPlayerTurn();
+});
+
+document.getElementById('btnGuardTurn').addEventListener('click', () => {
+  if (currentTurn === 'GUARD') executeGuardUtilityAI();
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  turnCount = 1;
+  currentTurn = 'PLAYER';
+  player = { x: 1, y: 10, hp: 100, maxHp: 100 };
+  guard = { x: 10, y: 2, hp: 100, maxHp: 100, alerted: false, warningFired: false, visionRange: 7, moveRange: 3 };
+  candidateTiles = [];
+  bestMoveTile = null;
+  lastShotLine = null;
+  document.getElementById('logBox').innerHTML = '';
+  document.getElementById('scoreTableBody').innerHTML =
+    '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">시뮬레이션을 진행하면 AI의 실시간 점수 계산이 표시됩니다.</td></tr>';
+  addLog('전술 시뮬레이터가 초기화되었습니다. 파란색 타일을 클릭해 이동하거나 사격하세요.');
+  updateUI();
+  draw();
+});
+
+// 초기 실행
+addLog('전투 시작! 플레이어(P)를 이동시켜 경비병(G)의 시야(점선 원)에 들어가 보세요.');
+updateUI();
+draw();
+</script>
+</body>
+</html>

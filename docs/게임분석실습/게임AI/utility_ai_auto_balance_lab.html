@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Utility AI 자동 턴제 전투 & 승률 밸런싱 시뮬레이터 (v2)</title>
+<style>
+  :root {
+    --bg-dark: #0f172a;
+    --bg-panel: #1e293b;
+    --bg-card: #273549;
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --accent-blue: #38bdf8;
+    --accent-green: #4ade80;
+    --accent-amber: #fbbf24;
+    --accent-red: #f87171;
+    --accent-purple: #c084fc;
+    --border-color: #334155;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    line-height: 1.5;
+    padding: 18px;
+  }
+  .container { max-width: 1380px; margin: 0 auto; }
+  header {
+    text-align: center;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  header h1 { font-size: 1.65rem; color: var(--accent-blue); margin-bottom: 4px; }
+  header p { color: var(--text-muted); font-size: 0.9rem; }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 540px 380px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 1260px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .panel h2 {
+    font-size: 1.02rem;
+    color: var(--accent-blue);
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* 캔버스 영역 */
+  .canvas-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  canvas {
+    background: #0b1120;
+    border: 2px solid #475569;
+    border-radius: 6px;
+    max-width: 100%;
+    height: auto;
+  }
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    justify-content: center;
+    width: 100%;
+  }
+  button {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid #475569;
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 0.84rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button:hover:not(:disabled) { background: #334155; border-color: var(--accent-blue); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: #0284c7; border-color: #38bdf8; }
+  button.primary:hover:not(:disabled) { background: #0369a1; }
+  button.success { background: #15803d; border-color: #4ade80; }
+  button.success:hover:not(:disabled) { background: #166534; }
+  button.purple { background: #7e22ce; border-color: #c084fc; }
+  button.purple:hover:not(:disabled) { background: #6b21a8; }
+  button.danger { background: #b91c1c; border-color: #f87171; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    justify-content: center;
+  }
+  .legend-item { display: flex; align-items: center; gap: 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  /* 파라미터 튜닝 영역 */
+  .param-group { margin-bottom: 12px; }
+  .param-group h3 {
+    font-size: 0.86rem;
+    color: var(--accent-amber);
+    margin-bottom: 6px;
+  }
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 8px;
+    background: #162032;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid #29384d;
+  }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    margin-bottom: 3px;
+  }
+  .slider-val { font-weight: bold; color: var(--accent-green); }
+  input[type="range"], input[type="number"], select {
+    width: 100%;
+    accent-color: var(--accent-blue);
+  }
+  input[type="number"], select {
+    background: #0f172a;
+    color: var(--text-main);
+    border: 1px solid #475569;
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+  }
+
+  /* 목표 승률 자동 튜닝 박스 */
+  .target-box {
+    background: #221c35;
+    border: 1px solid #7e22ce;
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 8px;
+  }
+  .target-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 6px;
+  }
+
+  /* 우측 통계 & 로그 */
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .stat-card {
+    background: #162032;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+  .stat-label { font-size: 0.72rem; color: var(--text-muted); }
+  .stat-num { font-size: 1.05rem; font-weight: bold; margin-top: 2px; }
+
+  .winrate-box {
+    background: #162032;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 12px;
+  }
+  .winrate-bar {
+    height: 16px;
+    background: #ef4444;
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    margin: 6px 0;
+  }
+  .winrate-fill-p {
+    background: #38bdf8;
+    height: 100%;
+    transition: width 0.3s;
+  }
+  .winrate-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    font-weight: bold;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+    margin-bottom: 12px;
+  }
+  th, td {
+    padding: 5px 6px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color);
+  }
+  th { color: var(--text-muted); }
+  tr.selected-row { background: #f59e0b22; color: #fde68a; font-weight: bold; }
+
+  #logBox {
+    height: 200px;
+    overflow-y: auto;
+    background: #0b1120;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 8px;
+    font-family: monospace;
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+  .log-entry { margin-bottom: 3px; }
+  .log-turn { color: #38bdf8; font-weight: bold; }
+  .log-warn { color: #fbbf24; }
+  .log-atk { color: #f87171; }
+  .log-move { color: #4ade80; }
+  .log-sys { color: #c084fc; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>2D 탑뷰 Utility AI 자동 전투 & 승률 밸런싱 테스트 랩</h1>
+    <p>플레이어 자율 AI 탑재 · 경비병 효용 가중치/스탯 실시간 변경 · 목표 승률(%) 지정 자동 밸런싱 및 몬테카를로 배치 테스트</p>
+  </header>
+
+  <div class="main-grid">
+    <!-- 1열: 캔버스 & 실행 컨트롤 -->
+    <div class="panel canvas-box">
+      <h2>
+        <span>전술 필드 (12x12 그리드)</span>
+        <span id="simStatusBadge" style="font-size:0.78rem; color:var(--accent-green);">대기 중</span>
+      </h2>
+      <canvas id="gameCanvas" width="504" height="504"></canvas>
+
+      <div class="btn-group">
+        <button id="btnAutoPlay" class="success">▶ 1판 자동 전투 시작</button>
+        <button id="btnStep" class="primary">1턴 진행</button>
+        <button id="btnReset" class="danger">초기화</button>
+      </div>
+      <div class="btn-group" style="margin-top:6px;">
+        <button id="btnBatch100" class="primary">⚡ 고속 100회 시뮬레이션 (승률 측정)</button>
+        <button id="btnBatch500">⚡ 고속 500회 시뮬레이션</button>
+      </div>
+
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> 플레이어 AI (P)</div>
+        <div class="legend-item"><span class="dot" style="background:#f87171;"></span> 경비병 AI (G)</div>
+        <div class="legend-item"><span class="dot" style="background:#64748b;"></span> 엄폐물</div>
+        <div class="legend-item"><span class="dot" style="background:#4ade80;"></span> 경비병 최고점 이동</div>
+      </div>
+    </div>
+
+    <!-- 2열: 경비병 행동 수치 & 목표 승률 지정기 -->
+    <div class="panel">
+      <h2>
+        <span>경비병 AI 파라미터 & 승률 설정</span>
+        <button id="btnDefaultParams" style="padding:3px 8px; font-size:0.74rem;">기본값 복원</button>
+      </h2>
+
+      <!-- 목표 승률 지정 및 자동 수치 탐색 -->
+      <div class="target-box">
+        <div style="font-size:0.84rem; font-weight:bold; color:#e9d5ff;">🎯 플레이어 목표 승률(%) 지정 자동 튜닝</div>
+        <div style="font-size:0.75rem; color:#cbd5e1; margin-top:2px;">원하는 플레이어 승률을 입력하면 AI가 시뮬레이션을 반복해 경비병 수치를 자동 조정합니다.</div>
+        <div class="target-row">
+          <input type="number" id="targetWinRateInput" min="0" max="100" value="65" style="width:90px;">
+          <span style="font-size:0.85rem;">% 목표</span>
+          <button id="btnAutoBalance" class="purple" style="flex:1;">목표 승률 맞춤 수치 탐색</button>
+        </div>
+      </div>
+
+      <div class="param-group" style="margin-top:12px;">
+        <h3>1. Utility AI 효용 가중치 (점수 계산 비율)</h3>
+        <div class="slider-row">
+          <div class="slider-header"><span>엄폐 안전도 가중치 (Cover)</span><span class="slider-val" id="valWCover">45%</span></div>
+          <input type="range" id="paramWCover" min="0" max="100" value="45">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header"><span>사격각 확보 가중치 (Line of Sight)</span><span class="slider-val" id="valWLos">35%</span></div>
+          <input type="range" id="paramWLos" min="0" max="100" value="35">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header"><span>적정 교전 거리 가중치 (Distance)</span><span class="slider-val" id="valWDist">20%</span></div>
+          <input type="range" id="paramWDist" min="0" max="100" value="20">
+        </div>
+      </div>
+
+      <div class="param-group">
+        <h3>2. 경비병 전투 행동 수치 (밸런스 변수)</h3>
+        <div class="slider-row">
+          <div class="slider-header"><span>경비병 기본 명중률 (%)</span><span class="slider-val" id="valGuardAcc">80%</span></div>
+          <input type="range" id="paramGuardAcc" min="20" max="100" value="80">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header"><span>경비병 공격력 (Damage)</span><span class="slider-val" id="valGuardDmg">25</span></div>
+          <input type="range" id="paramGuardDmg" min="5" max="60" value="25">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header"><span>경비병 이동력 / 시야 반경</span><span class="slider-val" id="valGuardMob">이동 3 / 시야 7</span></div>
+          <div style="display:flex; gap:6px;">
+            <input type="range" id="paramGuardMove" min="1" max="5" value="3">
+            <input type="range" id="paramGuardVis" min="4" max="11" value="7">
+          </div>
+        </div>
+        <div class="slider-row">
+          <div class="slider-header"><span>플레이어 AI 성향</span><span class="slider-val" id="valPlayerStyle">전술 엄폐형</span></div>
+          <select id="paramPlayerStyle">
+            <option value="TACTICAL">전술 엄폐형 (엄폐물 활용 + 사격)</option>
+            <option value="AGGRESSIVE">돌격 공격형 (최단거리 접근 + 사격)</option>
+            <option value="CAUTIOUS">신중 원거리형 (거리 유지 + 엄폐 우선)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3열: 승률 통계, 효용 점수표, 실시간 로그 -->
+    <div class="panel">
+      <h2>전투 결과 통계 & Utility AI 실시간 분석</h2>
+
+      <div class="status-grid">
+        <div class="stat-card">
+          <div class="stat-label">진행 턴</div>
+          <div class="stat-num" id="turnDisplay">1턴</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">플레이어 HP</div>
+          <div class="stat-num" style="color:var(--accent-blue);" id="playerHpDisplay">100</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">경비병 HP / 상태</div>
+          <div class="stat-num" style="color:var(--accent-red);" id="guardHpDisplay">100 (순찰)</div>
+        </div>
+      </div>
+
+      <!-- 승률 대시보드 -->
+      <div class="winrate-box">
+        <div class="winrate-labels">
+          <span style="color:var(--accent-blue);" id="pWinText">플레이어 승률: 0.0% (0승)</span>
+          <span style="color:var(--accent-red);" id="gWinText">경비병 승률: 0.0% (0승)</span>
+        </div>
+        <div class="winrate-bar">
+          <div class="winrate-fill-p" id="winRateBarFill" style="width:50%;"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:var(--text-muted);">
+          <span id="totalMatchesText">누적 테스트 판수: 0판 (무승부 0)</span>
+          <button id="btnClearStats" style="padding:2px 6px; font-size:0.7rem;">통계 초기화</button>
+        </div>
+      </div>
+
+      <!-- 경비병 Utility AI 점수표 -->
+      <div style="font-size:0.84rem; font-weight:bold; color:var(--accent-amber); margin-bottom:4px;">경비병 Utility AI 상위 후보 점수</div>
+      <table>
+        <thead>
+          <tr>
+            <th>선택 행동 / 좌표</th>
+            <th>엄폐</th>
+            <th>사격각</th>
+            <th>거리</th>
+            <th>총점</th>
+          </tr>
+        </thead>
+        <tbody id="scoreTableBody">
+          <tr><td colspan="5" style="text-align:center; color:var(--text-muted);">전투를 시작하면 점수표가 갱신됩니다.</td></tr>
+        </tbody>
+      </table>
+
+      <!-- 로그 -->
+      <div style="font-size:0.84rem; font-weight:bold; color:var(--accent-blue); margin-bottom:4px;">자동 전투 의사결정 로그</div>
+      <div id="logBox"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const GRID_SIZE = 12;
+const TILE_SIZE = 42;
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// 엄폐물 배치
+const COVERS = [
+  {x: 3, y: 8}, {x: 4, y: 8},
+  {x: 2, y: 4}, {x: 3, y: 4},
+  {x: 6, y: 6}, {x: 6, y: 5},
+  {x: 8, y: 3}, {x: 8, y: 4},
+  {x: 9, y: 8}, {x: 8, y: 8}
+];
+
+// 시뮬레이션 통계
+let stats = { total: 0, playerWins: 0, guardWins: 0, draws: 0 };
+let autoTimer = null;
+
+// 현재 게임 상태
+let state = {};
+
+function getParams() {
+  return {
+    wCover: Number(document.getElementById('paramWCover').value),
+    wLos: Number(document.getElementById('paramWLos').value),
+    wDist: Number(document.getElementById('paramWDist').value),
+    guardAcc: Number(document.getElementById('paramGuardAcc').value),
+    guardDmg: Number(document.getElementById('paramGuardDmg').value),
+    guardMove: Number(document.getElementById('paramGuardMove').value),
+    guardVis: Number(document.getElementById('paramGuardVis').value),
+    playerStyle: document.getElementById('paramPlayerStyle').value
+  };
+}
+
+function createInitialState() {
+  return {
+    turnCount: 1,
+    currentTurn: 'PLAYER', // 'PLAYER' | 'GUARD' | 'GAMEOVER'
+    winner: null,
+    player: { x: 1, y: 10, hp: 100, maxHp: 100, acc: 78, dmg: 26, moveRange: 3 },
+    guard: { x: 10, y: 2, hp: 100, maxHp: 100, alerted: false, warningFired: false },
+    candidateTiles: [],
+    bestMoveTile: null,
+    lastShotLine: null
+  };
+}
+
+function isCover(x, y) {
+  return COVERS.some(c => c.x === x && c.y === y);
+}
+
+function isOccupied(st, x, y) {
+  return (st.player.x === x && st.player.y === y) ||
+         (st.guard.x === x && st.guard.y === y) ||
+         isCover(x, y);
+}
+
+function dist(x1, y1, x2, y2) {
+  return Math.hypot(x2 - x1, y2 - y1);
+}
+
+function manhattan(x1, y1, x2, y2) {
+  return Math.abs(x2 - x1) + Math.abs(y2 - y1);
+}
+
+function hasLineOfSight(x0, y0, x1, y1) {
+  let dx = Math.abs(x1 - x0);
+  let dy = Math.abs(y1 - y0);
+  let sx = (x0 < x1) ? 1 : -1;
+  let sy = (y0 < y1) ? 1 : -1;
+  let err = dx - dy;
+  let cx = x0, cy = y0;
+
+  while (true) {
+    if (cx === x1 && cy === y1) return true;
+    if (!(cx === x0 && cy === y0) && isCover(cx, cy)) return false;
+    let e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; cx += sx; }
+    if (e2 < dx) { err += dx; cy += sy; }
+  }
+}
+
+function evaluateCoverScore(tx, ty, threatX, threatY) {
+  let score = 0;
+  const dirs = [{dx:1,dy:0}, {dx:-1,dy:0}, {dx:0,dy:1}, {dx:0,dy:-1}];
+  const toThreatX = threatX - tx;
+  const toThreatY = threatY - ty;
+  const len = Math.hypot(toThreatX, toThreatY) || 1;
+  const nx = toThreatX / len;
+  const ny = toThreatY / len;
+
+  for (let d of dirs) {
+    const cx = tx + d.dx;
+    const cy = ty + d.dy;
+    if (cx >= 0 && cx < GRID_SIZE && cy >= 0 && cy < GRID_SIZE && isCover(cx, cy)) {
+      const dot = d.dx * nx + d.dy * ny;
+      if (dot > 0.3) score = Math.max(score, Math.round(dot * 100));
+      else score = Math.max(score, 25);
+    }
+  }
+  return score;
+}
+
+// ==========================================
+// 1. 플레이어 자율 AI (자동 이동 & 공격)
+// ==========================================
+function executePlayerAutoTurn(st, params, silent = false) {
+  if (st.currentTurn !== 'PLAYER') return;
+  st.lastShotLine = null;
+
+  // 플레이어 AI가 이동할 후보 타일 평가
+  let bestTile = { x: st.player.x, y: st.player.y, score: -999 };
+
+  for (let y = 0; y < GRID_SIZE; y++) {
+    for (let x = 0; x < GRID_SIZE; x++) {
+      if (manhattan(st.player.x, st.player.y, x, y) > st.player.moveRange) continue;
+      if ((x !== st.player.x || y !== st.player.y) && isOccupied(st, x, y)) continue;
+
+      const coverScore = evaluateCoverScore(x, y, st.guard.x, st.guard.y);
+      const canShoot = hasLineOfSight(x, y, st.guard.x, st.guard.y);
+      const d = dist(x, y, st.guard.x, st.guard.y);
+
+      let score = 0;
+      if (params.playerStyle === 'TACTICAL') {
+        // 전술 엄폐형: 엄폐 확보 + 사격 가능 위치 + 적정 거리(5)
+        score = coverScore * 0.45 + (canShoot ? 40 : 0) - Math.abs(d - 5.0) * 5;
+      } else if (params.playerStyle === 'AGGRESSIVE') {
+        // 돌격형: 경비병에게 최대한 접근하며 사격각 확보
+        score = (canShoot ? 50 : 0) + (15 - d) * 6 + coverScore * 0.15;
+      } else {
+        // 신중 원거리형: 엄폐 최우선 + 거리 6.5 유지
+        score = coverScore * 0.65 + (canShoot ? 30 : 0) - Math.abs(d - 6.5) * 6;
+      }
+
+      if (score > bestTile.score) {
+        bestTile = { x, y, score };
+      }
+    }
+  }
+
+  // 이동 실행
+  if (bestTile.x !== st.player.x || bestTile.y !== st.player.y) {
+    st.player.x = bestTile.x;
+    st.player.y = bestTile.y;
+    if (!silent) addLog(st.turnCount, `플레이어 AI가 전술 위치 (${bestTile.x}, ${bestTile.y})로 이동했습니다.`, 'log-move');
+  }
+
+  // 사격 가능 시 공격
+  if (hasLineOfSight(st.player.x, st.player.y, st.guard.x, st.guard.y)) {
+    st.guard.alerted = true; // 공격받으면 경비병 즉시 인지
+    const guardCover = evaluateCoverScore(st.guard.x, st.guard.y, st.player.x, st.player.y);
+    const hitChance = Math.max(20, st.player.acc - Math.round(guardCover * 0.45));
+    st.lastShotLine = { x1: st.player.x, y1: st.player.y, x2: st.guard.x, y2: st.guard.y, type: 'PLAYER' };
+
+    if (Math.random() * 100 <= hitChance) {
+      st.guard.hp = Math.max(0, st.guard.hp - st.player.dmg);
+      if (!silent) addLog(st.turnCount, `플레이어 사격 명중! 경비병에게 <b>${st.player.dmg} 피해</b> (명중률 ${hitChance}%)`, 'log-move');
+    } else {
+      if (!silent) addLog(st.turnCount, `플레이어 사격 빗나감 (명중률 ${hitChance}%, 경비병 엄폐 ${guardCover}%)`, 'log-warn');
+    }
+  } else {
+    if (!silent) addLog(st.turnCount, `플레이어: 사격각 미확보로 엄폐 대기.`);
+  }
+
+  if (st.guard.hp <= 0) {
+    st.currentTurn = 'GAMEOVER';
+    st.winner = 'PLAYER';
+    if (!silent) addLog(st.turnCount, `<b>[전투 종료] 플레이어 AI 승리!</b>`, 'log-move');
+    return;
+  }
+
+  st.currentTurn = 'GUARD';
+}
+
+// ==========================================
+// 2. 경비병 Utility AI (경고 사격 -> 엄폐 탐색 -> 공격)
+// ==========================================
+function executeGuardUtilityTurn(st, params, silent = false) {
+  if (st.currentTurn !== 'GUARD') return;
+  st.lastShotLine = null;
+  st.candidateTiles = [];
+  st.bestMoveTile = null;
+
+  const dToPlayer = dist(st.guard.x, st.guard.y, st.player.x, st.player.y);
+  const canSee = (dToPlayer <= params.guardVis) && hasLineOfSight(st.guard.x, st.guard.y, st.player.x, st.player.y);
+
+  // 1단계: 최초 발견 시 경고 사격 최우선 (100점)
+  if (!st.guard.alerted && canSee) {
+    st.guard.alerted = true;
+    st.guard.warningFired = true;
+    st.lastShotLine = {
+      x1: st.guard.x, y1: st.guard.y,
+      x2: Math.min(GRID_SIZE - 1, st.player.x + 1), y2: st.player.y,
+      type: 'WARNING'
+    };
+
+    if (!silent) {
+      renderScoreTable([
+        { label: '⚠️ 경고 사격 (최초 발견)', cover: '-', los: '확보', dist: dToPlayer.toFixed(1), total: 100, selected: true },
+        { label: '엄폐물 탐색 이동', cover: 60, los: '유지', dist: dToPlayer.toFixed(1), total: 70, selected: false }
+      ]);
+      addLog(st.turnCount, `<b>[경비병 Utility AI: 경고 사격 100점]</b> 플레이어 발견! 경고 사격 후 전투 태세 돌입.`, 'log-warn');
+    }
+    advanceTurn(st, silent);
+    return;
+  }
+
+  if (canSee) st.guard.alerted = true;
+
+  // 2단계: 미발견 시 순찰
+  if (!st.guard.alerted) {
+    const dirs = [{dx:-1,dy:0}, {dx:0,dy:1}, {dx:1,dy:0}, {dx:0,dy:-1}];
+    for (let d of dirs) {
+      let nx = st.guard.x + d.dx, ny = st.guard.y + d.dy;
+      if (nx >= 0 && nx < GRID_SIZE && ny >= 0 && ny < GRID_SIZE && !isOccupied(st, nx, ny)) {
+        st.guard.x = nx; st.guard.y = ny; break;
+      }
+    }
+    if (!silent) {
+      renderScoreTable([{ label: `순찰 이동 (${st.guard.x}, ${st.guard.y})`, cover: 0, los: '미발견', dist: '-', total: 50, selected: true }]);
+      addLog(st.turnCount, `경비병 순찰 이동 (${st.guard.x}, ${st.guard.y})`);
+    }
+    advanceTurn(st, silent);
+    return;
+  }
+
+  // 3단계: 전투 태세 -> 파라미터 가중치 기반 Utility 점수 계산
+  const wSum = (params.wCover + params.wLos + params.wDist) || 1;
+  const nwCover = params.wCover / wSum;
+  const nwLos = params.wLos / wSum;
+  const nwDist = params.wDist / wSum;
+
+  let evaluations = [];
+  for (let y = 0; y < GRID_SIZE; y++) {
+    for (let x = 0; x < GRID_SIZE; x++) {
+      if (manhattan(st.guard.x, st.guard.y, x, y) > params.guardMove) continue;
+      if ((x !== st.guard.x || y !== st.guard.y) && isOccupied(st, x, y)) continue;
+
+      const coverScore = evaluateCoverScore(x, y, st.player.x, st.player.y);
+      const canAttack = hasLineOfSight(x, y, st.player.x, st.player.y);
+      const losScore = canAttack ? 100 : 10;
+      const newDist = dist(x, y, st.player.x, st.player.y);
+      const distScore = Math.max(0, Math.round(100 - Math.abs(newDist - 5.0) * 18));
+
+      const total = Math.round(coverScore * nwCover + losScore * nwLos + distScore * nwDist);
+      evaluations.push({
+        x, y,
+        label: (x === st.guard.x && y === st.guard.y) ? `위치 사수 (${x},${y})` : `엄폐 이동 (${x},${y})`,
+        cover: coverScore,
+        los: canAttack ? '가능' : '차단',
+        dist: newDist.toFixed(1),
+        total
+      });
+    }
+  }
+
+  evaluations.sort((a, b) => b.total - a.total);
+  const best = evaluations[0];
+  st.candidateTiles = evaluations.filter(e => e.cover >= 50);
+  st.bestMoveTile = { x: best.x, y: best.y };
+
+  if (!silent) {
+    const top4 = evaluations.slice(0, 4).map((e, i) => ({ ...e, selected: i === 0 }));
+    renderScoreTable(top4);
+  }
+
+  // 최고점 위치로 이동
+  if (best.x !== st.guard.x || best.y !== st.guard.y) {
+    st.guard.x = best.x;
+    st.guard.y = best.y;
+    if (!silent) addLog(st.turnCount, `<b>[Utility 최고점 ${best.total}점]</b> 엄폐 위치 (${best.x}, ${best.y}) 이동 (엄폐 ${best.cover}%)`, 'log-move');
+  }
+
+  // 사격각 확보 시 공격
+  if (hasLineOfSight(st.guard.x, st.guard.y, st.player.x, st.player.y)) {
+    const pCover = evaluateCoverScore(st.player.x, st.player.y, st.guard.x, st.guard.y);
+    const hitChance = Math.max(15, params.guardAcc - Math.round(pCover * 0.45));
+    st.lastShotLine = { x1: st.guard.x, y1: st.guard.y, x2: st.player.x, y2: st.player.y, type: 'ATTACK' };
+
+    if (Math.random() * 100 <= hitChance) {
+      st.player.hp = Math.max(0, st.player.hp - params.guardDmg);
+      if (!silent) addLog(st.turnCount, `경비병 사격 명중! 플레이어에게 <b>${params.guardDmg} 피해</b> (명중률 ${hitChance}%)`, 'log-atk');
+    } else {
+      if (!silent) addLog(st.turnCount, `경비병 사격 빗나감 (명중률 ${hitChance}%, 플레이어 엄폐 ${pCover}%)`, 'log-warn');
+    }
+  }
+
+  advanceTurn(st, silent);
+}
+
+function advanceTurn(st, silent) {
+  if (st.player.hp <= 0) {
+    st.currentTurn = 'GAMEOVER';
+    st.winner = 'GUARD';
+    if (!silent) addLog(st.turnCount, `<b>[전투 종료] 경비병 AI 승리!</b>`, 'log-atk');
+    return;
+  }
+  if (st.turnCount >= 35) {
+    st.currentTurn = 'GAMEOVER';
+    st.winner = 'DRAW';
+    if (!silent) addLog(st.turnCount, `<b>[전투 종료] 최대 턴(35턴) 초과 무승부</b>`, 'log-warn');
+    return;
+  }
+  st.turnCount++;
+  st.currentTurn = 'PLAYER';
+}
+
+// ==========================================
+// 3. 배치 시뮬레이션 & 목표 승률 자동 튜닝 엔진
+// ==========================================
+function runFastSingleMatch(params) {
+  const simState = createInitialState();
+  while (simState.currentTurn !== 'GAMEOVER') {
+    if (simState.currentTurn === 'PLAYER') executePlayerAutoTurn(simState, params, true);
+    else executeGuardUtilityTurn(simState, params, true);
+  }
+  return simState.winner;
+}
+
+function runBatchSimulation(count, recordToStats = true, customParams = null) {
+  const params = customParams || getParams();
+  let pWins = 0, gWins = 0, draws = 0;
+
+  for (let i = 0; i < count; i++) {
+    const res = runFastSingleMatch(params);
+    if (res === 'PLAYER') pWins++;
+    else if (res === 'GUARD') gWins++;
+    else draws++;
+  }
+
+  if (recordToStats) {
+    stats.total += count;
+    stats.playerWins += pWins;
+    stats.guardWins += gWins;
+    stats.draws += draws;
+    updateStatsUI();
+  }
+  return { pWins, gWins, draws, winRate: (pWins / count) * 100 };
+}
+
+// 목표 승률(%)에 맞춰 경비병 명중률 및 공격력을 자동 이진/점진 탐색
+function autoTuneForTargetWinRate() {
+  const target = Math.max(0, Math.min(100, Number(document.getElementById('targetWinRateInput').value)));
+  addLog(state.turnCount, `<b>[자동 밸런싱 시작]</b> 플레이어 목표 승률 <b>${target}%</b>에 맞춰 경비병 행동 수치를 탐색합니다...`, 'log-sys');
+
+  let bestDiff = 999;
+  let bestConfig = { acc: 80, dmg: 25, wCover: 45, wLos: 35, measuredRate: 0 };
+
+  // 명중률(20~100)과 공격력(10~50) 조합을 테스트하여 목표 승률에 가장 근접한 수치 탐색
+  for (let acc = 20; acc <= 100; acc += 8) {
+    for (let dmg = 10; dmg <= 50; dmg += 5) {
+      const testParams = {
+        ...getParams(),
+        guardAcc: acc,
+        guardDmg: dmg
+      };
+      const res = runBatchSimulation(120, false, testParams);
+      const diff = Math.abs(res.winRate - target);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestConfig = { acc, dmg, measuredRate: res.winRate };
+      }
+      if (bestDiff <= 1.5) break;
+    }
+    if (bestDiff <= 1.5) break;
+  }
+
+  // 슬라이더에 최적화된 수치 반영
+  document.getElementById('paramGuardAcc').value = bestConfig.acc;
+  document.getElementById('paramGuardDmg').value = bestConfig.dmg;
+  syncSliderLabels();
+
+  // 찾은 설정으로 200회 검증 실행 후 통계 갱신
+  stats = { total: 0, playerWins: 0, guardWins: 0, draws: 0 };
+  const verify = runBatchSimulation(200, true);
+
+  addLog(
+    state.turnCount,
+    `<b>[자동 튜닝 완료]</b> 경비병 명중률 <b>${bestConfig.acc}%</b>, 공격력 <b>${bestConfig.dmg}</b> 설정 시 플레이어 실측 승률 <b>${verify.winRate.toFixed(1)}%</b> (목표 ${target}%)`,
+    'log-sys'
+  );
+}
+
+// ==========================================
+// 4. UI 및 렌더링
+// ==========================================
+function syncSliderLabels() {
+  document.getElementById('valWCover').textContent = document.getElementById('paramWCover').value + '%';
+  document.getElementById('valWLos').textContent = document.getElementById('paramWLos').value + '%';
+  document.getElementById('valWDist').textContent = document.getElementById('paramWDist').value + '%';
+  document.getElementById('valGuardAcc').textContent = document.getElementById('paramGuardAcc').value + '%';
+  document.getElementById('valGuardDmg').textContent = document.getElementById('paramGuardDmg').value;
+  document.getElementById('valGuardMob').textContent =
+    `이동 ${document.getElementById('paramGuardMove').value} / 시야 ${document.getElementById('paramGuardVis').value}`;
+
+  const styleMap = { TACTICAL: '전술 엄폐형', AGGRESSIVE: '돌격 공격형', CAUTIOUS: '신중 원거리형' };
+  document.getElementById('valPlayerStyle').textContent = styleMap[document.getElementById('paramPlayerStyle').value];
+}
+
+function updateStatsUI() {
+  const pRate = stats.total ? ((stats.playerWins / stats.total) * 100).toFixed(1) : '0.0';
+  const gRate = stats.total ? ((stats.guardWins / stats.total) * 100).toFixed(1) : '0.0';
+  const barWidth = stats.total ? (stats.playerWins / Math.max(1, stats.playerWins + stats.guardWins)) * 100 : 50;
+
+  document.getElementById('pWinText').textContent = `플레이어 승률: ${pRate}% (${stats.playerWins}승)`;
+  document.getElementById('gWinText').textContent = `경비병 승률: ${gRate}% (${stats.guardWins}승)`;
+  document.getElementById('winRateBarFill').style.width = `${barWidth}%`;
+  document.getElementById('totalMatchesText').textContent = `누적 테스트 판수: ${stats.total}판 (무승부 ${stats.draws})`;
+}
+
+function updateBattleUI() {
+  document.getElementById('turnDisplay').textContent = `${state.turnCount}턴`;
+  document.getElementById('playerHpDisplay').textContent = `${state.player.hp} / ${state.player.maxHp}`;
+  const gStatus = !state.guard.alerted ? '순찰' : '전투태세';
+  document.getElementById('guardHpDisplay').textContent = `${state.guard.hp} (${gStatus})`;
+  document.getElementById('simStatusBadge').textContent = autoTimer ? '자동 전투 진행 중...' :
+    (state.currentTurn === 'GAMEOVER' ? '전투 종료' : '대기 중');
+}
+
+function renderScoreTable(rows) {
+  const tbody = document.getElementById('scoreTableBody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    if (r.selected) tr.className = 'selected-row';
+    tr.innerHTML = `
+      <td>${r.selected ? '★ ' : ''}${r.label}</td>
+      <td>${typeof r.cover === 'number' ? r.cover + '%' : r.cover}</td>
+      <td>${r.los}</td>
+      <td>${r.dist}</td>
+      <td><b>${r.total}점</b></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function addLog(turn, msg, cls = '') {
+  const logBox = document.getElementById('logBox');
+  const div = document.createElement('div');
+  div.className = 'log-entry ' + cls;
+  div.innerHTML = `<span class="log-turn">[${turn}턴]</span> ${msg}`;
+  logBox.appendChild(div);
+  if (logBox.children.length > 80) logBox.removeChild(logBox.firstChild);
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let y = 0; y < GRID_SIZE; y++) {
+    for (let x = 0; x < GRID_SIZE; x++) {
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    }
+  }
+
+  state.candidateTiles.forEach(t => {
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+    ctx.fillRect(t.x * TILE_SIZE + 2, t.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  });
+
+  if (state.bestMoveTile) {
+    ctx.fillStyle = 'rgba(74, 222, 128, 0.24)';
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 2;
+    ctx.fillRect(state.bestMoveTile.x * TILE_SIZE + 2, state.bestMoveTile.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    ctx.strokeRect(state.bestMoveTile.x * TILE_SIZE + 2, state.bestMoveTile.y * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  }
+
+  COVERS.forEach(c => {
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(c.x * TILE_SIZE + 3, c.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(c.x * TILE_SIZE + 3, c.y * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+  });
+
+  const params = getParams();
+  ctx.beginPath();
+  ctx.arc(
+    state.guard.x * TILE_SIZE + TILE_SIZE / 2,
+    state.guard.y * TILE_SIZE + TILE_SIZE / 2,
+    params.guardVis * TILE_SIZE,
+    0, Math.PI * 2
+  );
+  ctx.strokeStyle = state.guard.alerted ? 'rgba(248, 113, 113, 0.25)' : 'rgba(251, 191, 36, 0.18)';
+  ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  drawUnit(state.player.x, state.player.y, '#38bdf8', 'P');
+  drawUnit(state.guard.x, state.guard.y, '#f87171', 'G');
+
+  if (state.lastShotLine) {
+    ctx.beginPath();
+    ctx.moveTo(state.lastShotLine.x1 * TILE_SIZE + TILE_SIZE / 2, state.lastShotLine.y1 * TILE_SIZE + TILE_SIZE / 2);
+    ctx.lineTo(state.lastShotLine.x2 * TILE_SIZE + TILE_SIZE / 2, state.lastShotLine.y2 * TILE_SIZE + TILE_SIZE / 2);
+    ctx.strokeStyle = state.lastShotLine.type === 'WARNING' ? '#fbbf24' :
+                      state.lastShotLine.type === 'PLAYER' ? '#38bdf8' : '#f87171';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash(state.lastShotLine.type === 'WARNING' ? [5, 4] : []);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawUnit(gx, gy, color, label) {
+  const cx = gx * TILE_SIZE + TILE_SIZE / 2;
+  const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, cx, cy + 4);
+}
+
+// ==========================================
+// 5. 이벤트 바인딩
+// ==========================================
+function stepSimulation() {
+  if (state.currentTurn === 'GAMEOVER') {
+    stopAutoPlay();
+    return;
+  }
+  const params = getParams();
+  if (state.currentTurn === 'PLAYER') {
+    executePlayerAutoTurn(state, params, false);
+  } else if (state.currentTurn === 'GUARD') {
+    executeGuardUtilityTurn(state, params, false);
+  }
+
+  if (state.currentTurn === 'GAMEOVER') {
+    stats.total++;
+    if (state.winner === 'PLAYER') stats.playerWins++;
+    else if (state.winner === 'GUARD') stats.guardWins++;
+    else stats.draws++;
+    updateStatsUI();
+    stopAutoPlay();
+  }
+  updateBattleUI();
+  draw();
+}
+
+function stopAutoPlay() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+  }
+  document.getElementById('btnAutoPlay').textContent = '▶ 1판 자동 전투 시작';
+  updateBattleUI();
+}
+
+document.getElementById('btnAutoPlay').addEventListener('click', () => {
+  if (autoTimer) {
+    stopAutoPlay();
+    return;
+  }
+  if (state.currentTurn === 'GAMEOVER') {
+    state = createInitialState();
+    document.getElementById('logBox').innerHTML = '';
+  }
+  document.getElementById('btnAutoPlay').textContent = '⏸ 일시 정지';
+  autoTimer = setInterval(stepSimulation, 380);
+  updateBattleUI();
+});
+
+document.getElementById('btnStep').addEventListener('click', () => {
+  stopAutoPlay();
+  if (state.currentTurn === 'GAMEOVER') state = createInitialState();
+  stepSimulation();
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopAutoPlay();
+  state = createInitialState();
+  document.getElementById('logBox').innerHTML = '';
+  addLog(1, '시뮬레이터가 초기화되었습니다.');
+  updateBattleUI();
+  draw();
+});
+
+document.getElementById('btnBatch100').addEventListener('click', () => {
+  stopAutoPlay();
+  const res = runBatchSimulation(100, true);
+  addLog(state.turnCount, `<b>[100회 고속 테스트]</b> 플레이어 ${res.pWins}승 / 경비병 ${res.gWins}승 (플레이어 승률 <b>${res.winRate.toFixed(1)}%</b>)`, 'log-sys');
+});
+
+document.getElementById('btnBatch500').addEventListener('click', () => {
+  stopAutoPlay();
+  const res = runBatchSimulation(500, true);
+  addLog(state.turnCount, `<b>[500회 고속 테스트]</b> 플레이어 ${res.pWins}승 / 경비병 ${res.gWins}승 (플레이어 승률 <b>${res.winRate.toFixed(1)}%</b>)`, 'log-sys');
+});
+
+document.getElementById('btnAutoBalance').addEventListener('click', () => {
+  stopAutoPlay();
+  autoTuneForTargetWinRate();
+});
+
+document.getElementById('btnClearStats').addEventListener('click', () => {
+  stats = { total: 0, playerWins: 0, guardWins: 0, draws: 0 };
+  updateStatsUI();
+});
+
+document.getElementById('btnDefaultParams').addEventListener('click', () => {
+  document.getElementById('paramWCover').value = 45;
+  document.getElementById('paramWLos').value = 35;
+  document.getElementById('paramWDist').value = 20;
+  document.getElementById('paramGuardAcc').value = 80;
+  document.getElementById('paramGuardDmg').value = 25;
+  document.getElementById('paramGuardMove').value = 3;
+  document.getElementById('paramGuardVis').value = 7;
+  document.getElementById('paramPlayerStyle').value = 'TACTICAL';
+  syncSliderLabels();
+  draw();
+});
+
+document.querySelectorAll('input[type="range"], select').forEach(el => {
+  el.addEventListener('input', () => {
+    syncSliderLabels();
+    draw();
+  });
+});
+
+// 초기 실행
+state = createInitialState();
+syncSliderLabels();
+updateStatsUI();
+updateBattleUI();
+draw();
+addLog(1, '자동 전투 & 승률 테스트 랩이 준비되었습니다. [1판 자동 전투] 또는 [목표 승률 맞춤 수치 탐색]을 눌러보세요.');
+</script>
+</body>
+</html>

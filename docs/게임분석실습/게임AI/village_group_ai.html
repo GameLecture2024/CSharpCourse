@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Group AI - 마을 경영 & 자율 퀘스트 시뮬레이션</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
+  body { background-color: #181a1f; color: #e2e8f0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  header { background: #22262e; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333945; }
+  header h1 { font-size: 18px; color: #38bdf8; }
+  .controls { display: flex; gap: 10px; align-items: center; }
+  button { background: #334155; color: #f8fafc; border: 1px solid #475569; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; transition: 0.15s; }
+  button:hover { background: #475569; }
+  button.active { background: #0284c7; border-color: #38bdf8; font-weight: bold; }
+  button.danger { background: #991b1b; border-color: #ef4444; }
+  button.danger:hover { background: #b91c1c; }
+  .clock-box { background: #0f172a; padding: 6px 14px; border-radius: 6px; border: 1px solid #334155; font-family: monospace; font-size: 15px; color: #fbbf24; font-weight: bold; }
+
+  .main-container { display: flex; flex: 1; overflow: hidden; }
+  .canvas-area { flex: 1; position: relative; background: #1e293b; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+  canvas { background: #2b3a2e; border: 2px solid #475569; border-radius: 4px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); cursor: pointer; }
+  .legend { position: absolute; bottom: 12px; left: 12px; background: rgba(15, 23, 42, 0.85); padding: 8px 12px; border-radius: 6px; font-size: 12px; border: 1px solid #334155; display: flex; gap: 12px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  .sidebar { width: 420px; background: #1e222a; border-left: 1px solid #333945; display: flex; flex-direction: column; overflow: hidden; }
+  .tabs { display: flex; background: #14171c; border-bottom: 1px solid #333945; }
+  .tab { flex: 1; padding: 10px; text-align: center; cursor: pointer; font-size: 13px; color: #94a3b8; border-bottom: 2px solid transparent; }
+  .tab.active { color: #38bdf8; border-bottom-color: #38bdf8; background: #1e222a; font-weight: bold; }
+  .tab-content { flex: 1; overflow-y: auto; padding: 14px; display: none; font-size: 13px; }
+  .tab-content.active { display: block; }
+
+  .card { background: #282d37; border: 1px solid #3b4252; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: bold; }
+  .badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+  .bar-wrap { background: #14171c; height: 8px; border-radius: 4px; overflow: hidden; margin: 4px 0; }
+  .bar-fill { height: 100%; transition: width 0.2s; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; color: #cbd5e1; }
+  .quest-item { border-left: 3px solid #f59e0b; padding-left: 8px; margin-bottom: 8px; background: #22262e; padding: 8px; border-radius: 0 4px 4px 0; }
+  .quest-done { border-left-color: #10b981; opacity: 0.7; }
+  .log-box { font-family: monospace; font-size: 11.5px; line-height: 1.5; color: #cbd5e1; }
+  .log-entry { border-bottom: 1px solid #2e3440; padding: 3px 0; }
+  .log-time { color: #fbbf24; margin-right: 6px; }
+  .score-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
+  .score-table th, .score-table td { border: 1px solid #3b4252; padding: 4px; text-align: center; }
+  .score-table th { background: #1e222a; color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏘️ Group AI: 마을 생태계 & 자율 퀘스트 검증 시뮬레이터</h1>
+  <div class="controls">
+    <div class="clock-box" id="clockDisplay">Day 1 | 06:00</div>
+    <button id="btnPause" onclick="setSpeed(0)">⏸ 일시정지</button>
+    <button id="btn1x" class="active" onclick="setSpeed(1)">▶ 1x</button>
+    <button id="btn3x" onclick="setSpeed(3)">⏩ 3x</button>
+    <button id="btn8x" onclick="setSpeed(8)">⏭ 8x</button>
+    <button class="danger" onclick="triggerShortageEvent()">⚡ 재료 부족 테스트</button>
+  </div>
+</header>
+
+<div class="main-container">
+  <div class="canvas-area">
+    <canvas id="worldCanvas" width="860" height="640"></canvas>
+    <div class="legend">
+      <div class="legend-item"><span class="dot" style="background:#f97316"></span>대장장이</div>
+      <div class="legend-item"><span class="dot" style="background:#eab308"></span>상인</div>
+      <div class="legend-item"><span class="dot" style="background:#22c55e"></span>농부</div>
+      <div class="legend-item"><span class="dot" style="background:#ec4899"></span>일반인(아이)</div>
+      <div class="legend-item"><span class="dot" style="background:#3b82f6"></span>경비병</div>
+      <div class="legend-item"><span class="dot" style="background:#a855f7"></span>약초꾼</div>
+      <div class="legend-item"><span class="dot" style="background:#92400e"></span>나무꾼</div>
+      <div class="legend-item"><span class="dot" style="background:#ffffff; border:2px solid #06b6d4"></span>모험가(자동 플레이어)</div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('tab-npc')">NPC & 스케줄/욕구</div>
+      <div class="tab" onclick="switchTab('tab-quest')">마을 퀘스트 & 플레이어</div>
+      <div class="tab" onclick="switchTab('tab-economy')">마을 창고 & 로그</div>
+    </div>
+
+    <!-- Tab 1: NPCs -->
+    <div id="tab-npc" class="tab-content active">
+      <div id="selectedNpcDetail" class="card" style="border-color:#38bdf8;">
+        <div style="color:#38bdf8; font-weight:bold; margin-bottom:4px;">💡 캔버스의 캐릭터를 클릭하면 상세 AI 판단(식량 점수, 회피 벡터, 스케줄)을 볼 수 있습니다.</div>
+      </div>
+      <div id="npcList"></div>
+    </div>
+
+    <!-- Tab 2: Quests & Auto Player -->
+    <div id="tab-quest" class="tab-content">
+      <div class="card" style="border-color:#06b6d4;">
+        <div class="card-header">
+          <span style="color:#22d3ee;">🤖 플레이어 캐릭터 (자동 퀘스트 검증 AI)</span>
+          <span class="badge" style="background:#0e7490; color:#fff;" id="playerStateBadge">대기 중</span>
+        </div>
+        <div id="playerInfo" style="font-size:12px; line-height:1.5; color:#cbd5e1;"></div>
+      </div>
+      <h4 style="margin: 10px 0 6px; color:#fbbf24;">📜 마을 게시판 (NPC 자동 발주 퀘스트)</h4>
+      <div id="questList"></div>
+    </div>
+
+    <!-- Tab 3: Economy & Logs -->
+    <div id="tab-economy" class="tab-content">
+      <div class="card">
+        <div class="card-header"><span>📦 마을 공용 창고 & 상점 재고</span></div>
+        <div class="grid-2" id="inventoryDisplay"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span>🍖 식량 선택 공식 (욕구 × 광고 × 거리)</span></div>
+        <div style="font-size:11.5px; color:#94a3b8; line-height:1.4;">
+          • <b>욕구(Need):</b> 현재 배고픔 수치 (0~100)<br>
+          • <b>광고(Ad):</b> 음식별 포만감 매력도 × 상점 홍보 가중치<br>
+          • <b>거리(Dist):</b> <code>100 / (거리 + 20)</code> (가까울수록 높은 점수)<br>
+          • 배고픔이 55 이상일 때 최고 점수 식량을 선택하여 구매/섭취합니다.
+        </div>
+      </div>
+      <h4 style="margin: 10px 0 6px; color:#94a3b8;">📝 실시간 AI 행동 로그</h4>
+      <div class="card log-box" id="logContainer" style="max-height: 260px; overflow-y: auto;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. 월드 및 건물, 식량 상점 데이터 정의
+// ==========================================
+const canvas = document.getElementById('worldCanvas');
+const ctx = canvas.getContext('2d');
+
+const BUILDINGS = [
+  { id: 'guild',      name: '모험가 길드(퀘스트)', x: 430, y: 110, w: 110, h: 70, color: '#0e7490', icon: '📜' },
+  { id: 'smithy',     name: '대장간',             x: 160, y: 150, w: 100, h: 75, color: '#9a3412', icon: '⚒️' },
+  { id: 'market',     name: '종합 상점',          x: 430, y: 270, w: 110, h: 80, color: '#a16207', icon: '🏪' },
+  { id: 'tavern',     name: '여관/식당',          x: 650, y: 210, w: 100, h: 75, color: '#b45309', icon: '🍖' },
+  { id: 'farm',       name: '농장',               x: 170, y: 470, w: 130, h: 90, color: '#15803d', icon: '🌾' },
+  { id: 'plaza',      name: '마을 광장/놀이터',   x: 430, y: 430, w: 110, h: 75, color: '#be185d', icon: '🎪' },
+  { id: 'guardpost',  name: '경비 초소',          x: 680, y: 430, w: 95,  h: 70, color: '#1d4ed8', icon: '🛡️' },
+  { id: 'herb_field', name: '약초 숲 (채집지)',   x: 730, y: 80,  w: 100, h: 75, color: '#6b21a8', icon: '🌿' },
+  { id: 'forest',     name: '벌목 숲 (채집지)',   x: 120, y: 310, w: 100, h: 80, color: '#78350f', icon: '🪓' },
+  { id: 'mine',       name: '철광산 (채집지)',    x: 280, y: 70,  w: 95,  h: 65, color: '#475569', icon: '⛏️' },
+  { id: 'houses',     name: '주거 단지 (수면)',   x: 630, y: 550, w: 150, h: 70, color: '#334155', icon: '🛏️' }
+];
+
+// 식량 종류: 욕구 * 광고 * 거리 점수 계산용
+const FOOD_ITEMS = [
+  { id: 'bread', name: '갓 구운 빵',   location: 'market', adScore: 1.2, nutrition: 45, cost: 5,  desc: '상점 특가 광고 중 (광고 1.2)' },
+  { id: 'stew',  name: '고기 스튜',    location: 'tavern', adScore: 1.6, nutrition: 75, cost: 12, desc: '여관 인기 메뉴 광고 (광고 1.6)' },
+  { id: 'apple', name: '농장 사과',    location: 'farm',   adScore: 0.9, nutrition: 30, cost: 2,  desc: '산지 직송 (광고 0.9)' }
+];
+
+// 마을 공용 창고 & 자원
+const villageStock = {
+  iron: 2,       // 철괴 (일부러 부족하게 시작해 퀘스트 유도)
+  wood: 3,       // 목재
+  herb: 2,       // 약초
+  wheat: 10,     // 밀
+  weapons: 1,    // 완성된 무기
+  potions: 1,    // 완성된 포션
+  food: 30       // 식량 재고
+};
+
+let quests = [];
+let questIdCounter = 1;
+let logs = [];
+
+function addLog(msg) {
+  const timeStr = formatTime(simMinutes);
+  logs.unshift({ time: timeStr, msg });
+  if (logs.length > 60) logs.pop();
+}
+
+// ==========================================
+// 2. 시간 시스템 (0시 ~ 24시)
+// ==========================================
+let simMinutes = 6 * 60; // 06:00 시작
+let dayCount = 1;
+let simSpeed = 1;
+
+function formatTime(totalMins) {
+  const h = Math.floor((totalMins % 1440) / 60);
+  const m = Math.floor(totalMins % 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function getHour() {
+  return (simMinutes % 1440) / 60;
+}
+
+// ==========================================
+// 3. NPC 클래스 (스케줄, 특성별 수면, 욕구, 식량점수, 예측회피)
+// ==========================================
+class NPC {
+  constructor(config) {
+    this.id = config.id;
+    this.name = config.name;
+    this.job = config.job;
+    this.color = config.color;
+    this.trait = config.trait;
+    // 기본 수면 22:00 ~ 06:00 에 개인 특성별 오프셋 적용
+    this.sleepStart = (22 + config.sleepOffset + 24) % 24;
+    this.wakeUp = (6 + config.wakeOffset + 24) % 24;
+    this.schedule = config.schedule;
+
+    this.x = config.x;
+    this.y = config.y;
+    this.vx = 0;
+    this.vy = 0;
+    this.radius = 12;
+    this.baseSpeed = config.speed || 75;
+
+    // 욕구 시스템 (0 ~ 100)
+    this.hunger = config.hunger || 20;
+    this.fatigue = 10;
+    this.jobDesire = 50; // 직무/특성 욕구 (생산, 순찰, 놀이 등)
+    this.hungerRate = config.hungerRate || 2.2; // 시간당 배고픔 증가량
+
+    this.state = '대기';
+    this.targetPos = { x: this.x, y: this.y };
+    this.targetLabel = '';
+    this.workTimer = 0;
+    this.lastFoodScores = [];
+    this.avoiding = false;
+    this.gold = 50;
+  }
+
+  // 현재 시각이 개인별 수면 시간인지 판정
+  isSleepTime(hour) {
+    if (this.sleepStart > this.wakeUp) {
+      return hour >= this.sleepStart || hour < this.wakeUp;
+    } else {
+      return hour >= this.sleepStart && hour < this.wakeUp;
+    }
+  }
+
+  // 스케줄표에서 현재 시간에 맞는 활동 조회
+  getScheduledActivity(hour) {
+    if (this.isSleepTime(hour)) {
+      return { place: 'houses', action: '수면 (개인 수면시간)', desireType: 'sleep' };
+    }
+    for (let slot of this.schedule) {
+      if (hour >= slot.start && hour < slot.end) {
+        return slot;
+      }
+    }
+    return { place: 'plaza', action: '자유 휴식', desireType: 'social' };
+  }
+
+  // 식량 점수 계산: 욕구 * 광고 * 거리
+  evaluateFoodOptions() {
+    const need = this.hunger;
+    const results = FOOD_ITEMS.map(food => {
+      const b = getBuilding(food.location);
+      const dist = Math.hypot(b.x - this.x, b.y - this.y);
+      const distScore = 100 / (dist + 20); // 가까울수록 높음
+      const totalScore = need * food.adScore * distScore;
+      return {
+        food,
+        building: b,
+        need: need.toFixed(1),
+        ad: food.adScore.toFixed(1),
+        dist: Math.round(dist),
+        distScore: distScore.toFixed(2),
+        totalScore: totalScore
+      };
+    });
+    results.sort((a, b) => b.totalScore - a.totalScore);
+    this.lastFoodScores = results;
+    return results[0];
+  }
+
+  update(dt, simHoursDelta, allEntities) {
+    const hour = getHour();
+
+    // 1) 욕구 변화
+    const sleepingNow = this.state.includes('수면');
+    this.hunger = Math.min(100, this.hunger + this.hungerRate * simHoursDelta * (sleepingNow ? 0.4 : 1.0));
+    this.fatigue = sleepingNow
+      ? Math.max(0, this.fatigue - 14 * simHoursDelta)
+      : Math.min(100, this.fatigue + 5 * simHoursDelta);
+    this.jobDesire = Math.min(100, this.jobDesire + 8 * simHoursDelta);
+
+    // 2) 행동 의사결정 (배고픔 우선 vs 스케줄 및 직무 욕구)
+    const sched = this.getScheduledActivity(hour);
+
+    if (this.hunger >= 58 && !sleepingNow) {
+      // 배고픔 욕구가 임계치 도달 -> 식량 점수(욕구*광고*거리)로 식당/상점 선택
+      const bestChoice = this.evaluateFoodOptions();
+      this.setTargetBuilding(bestChoice.building.id, `식사 이동 (${bestChoice.food.name})`);
+
+      if (this.isAtTarget()) {
+        this.workTimer += dt;
+        this.state = `식사 중 (${bestChoice.food.name})`;
+        if (this.workTimer >= 1.2) {
+          this.hunger = Math.max(0, this.hunger - bestChoice.food.nutrition);
+          if (villageStock.food > 0) villageStock.food--;
+          this.workTimer = 0;
+          addLog(`${this.name}(${this.job})이(가) [점수 ${bestChoice.totalScore.toFixed(1)}]로 ${bestChoice.food.name} 섭취`);
+        }
+      }
+    } else {
+      // 스케줄에 따른 행동
+      this.setTargetBuilding(sched.place, sched.action);
+
+      if (this.isAtTarget()) {
+        this.state = sched.action;
+        this.workTimer += dt;
+        if (this.workTimer >= 2.0) {
+          this.workTimer = 0;
+          this.performJobAction(sched);
+        }
+      } else {
+        this.state = `이동: ${sched.action}`;
+      }
+    }
+
+    // 3) 예측 충돌 회피(Predictive Collision Avoidance) 기반 이동
+    this.moveWithPredictiveAvoidance(dt, allEntities);
+  }
+
+  setTargetBuilding(buildingId, label) {
+    const b = getBuilding(buildingId);
+    if (!b) return;
+    // 건물 주변에 살짝 분산 배치되도록 ID 기반 오프셋
+    const angle = (this.id * 1.7) % (Math.PI * 2);
+    this.targetPos = {
+      x: b.x + Math.cos(angle) * 18,
+      y: b.y + Math.sin(angle) * 18
+    };
+    this.targetLabel = label;
+  }
+
+  isAtTarget() {
+    return Math.hypot(this.targetPos.x - this.x, this.targetPos.y - this.y) < 16;
+  }
+
+  // 직무별 생산, 소비, 부족 시 마을 퀘스트 자동 발주
+  performJobAction(sched) {
+    if (sched.desireType === 'sleep' || sched.desireType === 'social') {
+      this.jobDesire = Math.max(0, this.jobDesire - 20);
+      return;
+    }
+
+    if (this.job === '대장장이') {
+      // 철괴 2 + 목재 1 -> 무기 1 제작
+      if (villageStock.iron >= 2 && villageStock.wood >= 1) {
+        villageStock.iron -= 2;
+        villageStock.wood -= 1;
+        villageStock.weapons += 1;
+        this.jobDesire = 10;
+        addLog(`⚒️ ${this.name}: 철괴 2 + 목재 1 조합 -> 무기 제작 완료!`);
+      } else {
+        if (villageStock.iron < 2) createQuestIfNotExists(this.name, 'iron', 3, '철광산에서 철괴 채굴 및 납품');
+        if (villageStock.wood < 1) createQuestIfNotExists(this.name, 'wood', 3, '벌목 숲에서 목재 조달');
+      }
+    } else if (this.job === '약초꾼') {
+      if (sched.place === 'herb_field') {
+        villageStock.herb += 2;
+        this.jobDesire = 15;
+        addLog(`🌿 ${this.name}: 약초 2개 채집 완료`);
+      } else if (sched.place === 'market') {
+        if (villageStock.herb >= 2) {
+          villageStock.herb -= 2;
+          villageStock.potions += 1;
+          addLog(`🧪 ${this.name}: 약초 조합 -> 치유 포션 제작`);
+        } else {
+          createQuestIfNotExists(this.name, 'herb', 3, '약초 숲에서 희귀 약초 채집');
+        }
+      }
+    } else if (this.job === '나무꾼') {
+      villageStock.wood += 2;
+      this.jobDesire = 15;
+      addLog(`🪓 ${this.name}: 통나무 벌목 완료 (+2 목재)`);
+    } else if (this.job === '농부') {
+      villageStock.wheat += 3;
+      villageStock.food += 2;
+      this.jobDesire = 15;
+      addLog(`🌾 ${this.name}: 농작물 수확 완료 (+2 식량)`);
+    } else if (this.job === '상인') {
+      if (villageStock.food < 10) {
+        villageStock.food += 5;
+        addLog(`🏪 ${this.name}: 외부 상단에서 식량 5개 매입`);
+      }
+      this.jobDesire = 20;
+    } else if (this.job === '경비병') {
+      // 순찰 지점 교대
+      const nextSpot = sched.place === 'guardpost' ? 'plaza' : 'guardpost';
+      sched.place = nextSpot;
+      this.jobDesire = 20;
+    } else if (this.job === '일반인(아이)') {
+      this.jobDesire = 10;
+    }
+  }
+
+  // 예측 충돌 회피 알고리즘 (미래 위치 예측 후 측면 조향력 부여)
+  moveWithPredictiveAvoidance(dt, allEntities) {
+    const dx = this.targetPos.x - this.x;
+    const dy = this.targetPos.y - this.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < 6) {
+      this.vx = 0;
+      this.vy = 0;
+      this.avoiding = false;
+      return;
+    }
+
+    // 목표 방향 기본 속도 벡터
+    let desiredVx = (dx / dist) * this.baseSpeed;
+    let desiredVy = (dy / dist) * this.baseSpeed;
+
+    let steerX = 0;
+    let steerY = 0;
+    this.avoiding = false;
+
+    const lookAheadTime = 0.75; // 0.75초 뒤의 위치를 예측하여 충돌 검사
+    const safeDist = this.radius * 2.6;
+
+    for (let other of allEntities) {
+      if (other === this) continue;
+
+      // 상대 위치 및 상대 속도 계산
+      const relX = other.x - this.x;
+      const relY = other.y - this.y;
+      const currentDist = Math.hypot(relX, relY);
+      if (currentDist > 110) continue;
+
+      const relVx = (other.vx || 0) - desiredVx;
+      const relVy = (other.vy || 0) - desiredVy;
+      const relSpeedSq = relVx * relVx + relVy * relVy;
+
+      // 가장 가까워지는 시간(CPA: Closest Point of Approach) 계산
+      let tClosest = 0;
+      if (relSpeedSq > 0.01) {
+        tClosest = Math.max(0, Math.min(lookAheadTime, -(relX * relVx + relY * relVy) / relSpeedSq));
+      }
+
+      const futureMyX = this.x + desiredVx * tClosest;
+      const futureMyY = this.y + desiredVy * tClosest;
+      const futureOtherX = other.x + (other.vx || 0) * tClosest;
+      const futureOtherY = other.y + (other.vy || 0) * tClosest;
+
+      const futureDist = Math.hypot(futureOtherX - futureMyX, futureOtherY - futureMyY);
+
+      if (futureDist < safeDist) {
+        this.avoiding = true;
+        // 예측 충돌 지점에서 벗어나는 회피 벡터 + 우측 통행 편향(교착 방지)
+        let awayX = futureMyX - futureOtherX;
+        let awayY = futureMyY - futureOtherY;
+        const awayLen = Math.hypot(awayX, awayY) || 1;
+        awayX /= awayLen;
+        awayY /= awayLen;
+
+        // 진행 방향의 오른쪽 수직 벡터를 더해 자연스럽게 비켜감
+        const perpX = -desiredVy / this.baseSpeed;
+        const perpY = desiredVx / this.baseSpeed;
+
+        const urgency = (safeDist - futureDist) / safeDist;
+        steerX += (awayX * 0.7 + perpX * 0.6) * this.baseSpeed * 1.8 * urgency;
+        steerY += (awayY * 0.7 + perpY * 0.6) * this.baseSpeed * 1.8 * urgency;
+      }
+    }
+
+    this.vx = desiredVx + steerX;
+    this.vy = desiredVy + steerY;
+
+    // 최대 속도 제한
+    const curSpeed = Math.hypot(this.vx, this.vy);
+    if (curSpeed > this.baseSpeed * 1.25) {
+      this.vx = (this.vx / curSpeed) * this.baseSpeed * 1.25;
+      this.vy = (this.vy / curSpeed) * this.baseSpeed * 1.25;
+    }
+
+    this.x = Math.max(25, Math.min(canvas.width - 25, this.x + this.vx * dt));
+    this.y = Math.max(25, Math.min(canvas.height - 25, this.y + this.vy * dt));
+  }
+}
+
+// ==========================================
+// 4. 자동 퀘스트 검증 플레이어 AI
+// ==========================================
+class AutoPlayer extends NPC {
+  constructor() {
+    super({
+      id: 99,
+      name: '모험가 아린(플레이어)',
+      job: '자동 검증 플레이어',
+      color: '#ffffff',
+      trait: '퀘스트 자동 수행',
+      sleepOffset: 0,
+      wakeOffset: 0,
+      schedule: [],
+      x: 430,
+      y: 130,
+      speed: 105,
+      hungerRate: 1.0
+    });
+    this.activeQuest = null;
+    this.questPhase = 'IDLE'; // IDLE -> GATHERING -> DELIVERING
+    this.carriedItem = null;
+    this.carriedAmount = 0;
+    this.completedQuests = 0;
+  }
+
+  update(dt, simHoursDelta, allEntities) {
+    // 플레이어도 배고프면 식사 가능
+    this.hunger = Math.min(100, this.hunger + this.hungerRate * simHoursDelta);
+    if (this.hunger >= 75 && !this.activeQuest) {
+      const best = this.evaluateFoodOptions();
+      this.setTargetBuilding(best.building.id, `플레이어 식사 (${best.food.name})`);
+      if (this.isAtTarget()) {
+        this.hunger = Math.max(0, this.hunger - best.food.nutrition);
+      }
+      this.moveWithPredictiveAvoidance(dt, allEntities);
+      return;
+    }
+
+    // 수락한 퀘스트가 없으면 게시판에서 대기 중인 퀘스트 자동 수락
+    if (!this.activeQuest) {
+      const openQuest = quests.find(q => q.status === 'OPEN');
+      if (openQuest) {
+        openQuest.status = 'IN_PROGRESS';
+        this.activeQuest = openQuest;
+        this.questPhase = 'GATHERING';
+        addLog(`🤖 [플레이어] 퀘스트 수락: "${openQuest.title}" (발주자: ${openQuest.issuer})`);
+      } else {
+        this.setTargetBuilding('guild', '길드에서 퀘스트 대기');
+        this.state = '길드 대기 중 (신규 퀘스트 탐색)';
+      }
+    } else {
+      // 퀘스트 수행 로직
+      const q = this.activeQuest;
+      if (this.questPhase === 'GATHERING') {
+        const sourceMap = { iron: 'mine', wood: 'forest', herb: 'herb_field' };
+        const targetB = sourceMap[q.itemType] || 'forest';
+        this.setTargetBuilding(targetB, `퀘스트 채집 (${q.itemName})`);
+        this.state = `채집 이동: ${q.itemName}`;
+
+        if (this.isAtTarget()) {
+          this.state = `채집 작업 중 (${q.itemName})...`;
+          this.workTimer += dt;
+          if (this.workTimer >= 1.5) {
+            this.workTimer = 0;
+            this.carriedItem = q.itemType;
+            this.carriedAmount = q.amount;
+            this.questPhase = 'DELIVERING';
+            addLog(`🤖 [플레이어] ${q.itemName} ${q.amount}개 확보 완료 -> 발주자에게 이동`);
+          }
+        }
+      } else if (this.questPhase === 'DELIVERING') {
+        // 발주자 NPC의 현재 위치로 직접 이동하여 납품
+        const issuerNpc = npcs.find(n => n.name === q.issuer);
+        if (issuerNpc) {
+          this.targetPos = { x: issuerNpc.x, y: issuerNpc.y };
+        } else {
+          this.setTargetBuilding('guild', '길드 납품');
+        }
+        this.state = `납품 이동: ${q.issuer}에게 전달`;
+
+        if (Math.hypot(this.targetPos.x - this.x, this.targetPos.y - this.y) < 22) {
+          villageStock[q.itemType] += q.amount;
+          q.status = 'COMPLETED';
+          this.completedQuests++;
+          addLog(`✅ [플레이어 검증 완료] ${q.issuer}에게 ${q.itemName} ${q.amount}개 납품 성공!`);
+          this.activeQuest = null;
+          this.carriedItem = null;
+          this.carriedAmount = 0;
+          this.questPhase = 'IDLE';
+        }
+      }
+    }
+
+    this.moveWithPredictiveAvoidance(dt, allEntities);
+  }
+}
+
+// ==========================================
+// 5. 퀘스트 생성 헬퍼 및 초기 NPC 세팅
+// ==========================================
+const ITEM_NAMES = { iron: '철괴', wood: '목재', herb: '약초' };
+
+function createQuestIfNotExists(issuerName, itemType, amount, desc) {
+  const exists = quests.some(q => q.itemType === itemType && q.status !== 'COMPLETED');
+  if (exists) return;
+  const q = {
+    id: questIdCounter++,
+    issuer: issuerName,
+    itemType,
+    itemName: ITEM_NAMES[itemType] || itemType,
+    amount,
+    title: `${ITEM_NAMES[itemType]} ${amount}개 조달 의뢰`,
+    desc,
+    status: 'OPEN'
+  };
+  quests.unshift(q);
+  addLog(`📜 [퀘스트 발주] ${issuerName}: "${q.title}" 등록`);
+}
+
+function getBuilding(id) {
+  return BUILDINGS.find(b => b.id === id);
+}
+
+const npcs = [
+  new NPC({
+    id: 1, name: '발터', job: '대장장이', color: '#f97316',
+    trait: '야행성 장인 (23시 취침 / 07시 기상)',
+    sleepOffset: 1, wakeOffset: 1, hungerRate: 2.6, x: 180, y: 170,
+    schedule: [
+      { start: 7, end: 12, place: 'smithy', action: '무기 단조 작업', desireType: 'work' },
+      { start: 12, end: 13, place: 'tavern', action: '점심 휴식', desireType: 'social' },
+      { start: 13, end: 20, place: 'smithy', action: '강철 제련 및 제작', desireType: 'work' },
+      { start: 20, end: 23, place: 'tavern', action: '여관 사교', desireType: 'social' }
+    ]
+  }),
+  new NPC({
+    id: 2, name: '마르코', job: '상인', color: '#eab308',
+    trait: '계산적 (22시 취침 / 06시 기상)',
+    sleepOffset: 0, wakeOffset: 0, hungerRate: 2.1, x: 440, y: 280,
+    schedule: [
+      { start: 6, end: 18, place: 'market', action: '상점 물품 판매 및 홍보', desireType: 'work' },
+      { start: 18, end: 22, place: 'plaza', action: '광장 시세 파악', desireType: 'social' }
+    ]
+  }),
+  new NPC({
+    id: 3, name: '한스', job: '농부', color: '#22c55e',
+    trait: '아침형 인간 (21시 취침 / 05시 기상)',
+    sleepOffset: -1, wakeOffset: -1, hungerRate: 2.8, x: 200, y: 480,
+    schedule: [
+      { start: 5, end: 14, place: 'farm', action: '밭 갈기 및 작물 수확', desireType: 'work' },
+      { start: 14, end: 17, place: 'market', action: '농산물 납품', desireType: 'work' },
+      { start: 17, end: 21, place: 'tavern', action: '저녁 휴식', desireType: 'social' }
+    ]
+  }),
+  new NPC({
+    id: 4, name: '리나', job: '일반인(아이)', color: '#ec4899',
+    trait: '일찍 자는 아이 (20시 취침 / 07시 기상)',
+    sleepOffset: -2, wakeOffset: 1, hungerRate: 2.5, speed: 90, x: 430, y: 440,
+    schedule: [
+      { start: 7, end: 12, place: 'plaza', action: '광장 뛰어놀기', desireType: 'play' },
+      { start: 12, end: 15, place: 'farm', action: '농장 동물 구경', desireType: 'play' },
+      { start: 15, end: 20, place: 'plaza', action: '숨바꼭질 놀이', desireType: 'play' }
+    ]
+  }),
+  new NPC({
+    id: 5, name: '가렌', job: '경비병', color: '#3b82f6',
+    trait: '교대 근무자 (00시 취침 / 07시 기상)',
+    sleepOffset: 2, wakeOffset: 1, hungerRate: 2.5, x: 680, y: 430,
+    schedule: [
+      { start: 7, end: 15, place: 'guardpost', action: '마을 외곽 경계 순찰', desireType: 'work' },
+      { start: 15, end: 24, place: 'plaza', action: '중심가 치안 순찰', desireType: 'work' }
+    ]
+  }),
+  new NPC({
+    id: 6, name: '엘레나', job: '약초꾼', color: '#a855f7',
+    trait: '새벽 채집가 (21시 취침 / 05시 기상)',
+    sleepOffset: -1, wakeOffset: -1, hungerRate: 1.9, x: 720, y: 100,
+    schedule: [
+      { start: 5, end: 13, place: 'herb_field', action: '새벽 약초 채집', desireType: 'work' },
+      { start: 13, end: 19, place: 'market', action: '약초 가공 및 포션 조제', desireType: 'work' },
+      { start: 19, end: 21, place: 'plaza', action: '산책', desireType: 'social' }
+    ]
+  }),
+  new NPC({
+    id: 7, name: '브론', job: '나무꾼', color: '#92400e',
+    trait: '우직함 (22시 취침 / 06시 기상)',
+    sleepOffset: 0, wakeOffset: 0, hungerRate: 2.9, x: 140, y: 320,
+    schedule: [
+      { start: 6, end: 15, place: 'forest', action: '벌목 및 장작 패기', desireType: 'work' },
+      { start: 15, end: 18, place: 'smithy', action: '대장간 목재 운반', desireType: 'work' },
+      { start: 18, end: 22, place: 'tavern', action: '식사 및 휴식', desireType: 'social' }
+    ]
+  })
+];
+
+const player = new AutoPlayer();
+let selectedEntity = npcs[0]; // 기본 선택: 대장장이
+
+// ==========================================
+// 6. 렌더링 & 메인 시뮬레이션 루프
+// ==========================================
+function drawWorld() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 배경 그리드 및 도로망
+  ctx.strokeStyle = '#36493a';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+
+  // 광장 중심 연결 도로
+  ctx.strokeStyle = '#4b5563';
+  ctx.lineWidth = 16;
+  ctx.lineCap = 'round';
+  BUILDINGS.forEach(b => {
+    ctx.beginPath();
+    ctx.moveTo(430, 350);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  });
+
+  // 건물 그리기
+  BUILDINGS.forEach(b => {
+    ctx.fillStyle = b.color;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px Malgun Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${b.icon} ${b.name}`, b.x, b.y + 4);
+  });
+
+  // 모든 엔티티(NPC + 자동 플레이어) 그리기
+  const allEntities = [...npcs, player];
+  allEntities.forEach(ent => {
+    // 목표 지점 점선 표시 (선택된 캐릭터만)
+    if (selectedEntity === ent) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(ent.x, ent.y);
+      ctx.lineTo(ent.targetPos.x, ent.targetPos.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 선택 링
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(ent.x, ent.y, ent.radius + 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 예측 회피 작동 중일 때 노란색 경고 링 표시
+    if (ent.avoiding) {
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ent.x, ent.y, ent.radius + 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 캐릭터 본체
+    ctx.fillStyle = ent.color;
+    ctx.beginPath();
+    ctx.arc(ent.x, ent.y, ent.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = ent === player ? '#06b6d4' : '#0f172a';
+    ctx.lineWidth = ent === player ? 3 : 1.5;
+    ctx.stroke();
+
+    // 이동 방향 벡터 표시
+    if (Math.hypot(ent.vx, ent.vy) > 5) {
+      const angle = Math.atan2(ent.vy, ent.vx);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ent.x, ent.y);
+      ctx.lineTo(ent.x + Math.cos(angle) * 16, ent.y + Math.sin(angle) * 16);
+      ctx.stroke();
+    }
+
+    // 이름 및 현재 상태 말풍선
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px Malgun Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText(ent.name, ent.x, ent.y - 16);
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    const shortState = ent.state.length > 14 ? ent.state.slice(0, 14) + '..' : ent.state;
+    ctx.fillRect(ent.x - 45, ent.y + 14, 90, 14);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = '10px Malgun Gothic';
+    ctx.fillText(shortState, ent.x, ent.y + 24);
+  });
+
+  // 밤 시간대 어두움 오버레이 (21:00 ~ 05:30)
+  const h = getHour();
+  if (h >= 21 || h < 5.5) {
+    ctx.fillStyle = 'rgba(10, 15, 30, 0.32)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+let lastTimestamp = performance.now();
+let uiTimer = 0;
+
+function gameLoop(timestamp) {
+  const rawDt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+  lastTimestamp = timestamp;
+
+  if (simSpeed > 0) {
+    const dt = rawDt * simSpeed;
+    // 현실 1초(1x) = 게임 내 12분 (2분이면 하루 24시간 순환)
+    const simMinsDelta = dt * 12;
+    simMinutes += simMinsDelta;
+    if (simMinutes >= 1440) {
+      simMinutes -= 1440;
+      dayCount++;
+      addLog(`🌅 Day ${dayCount} 아침이 밝았습니다.`);
+    }
+
+    const simHoursDelta = simMinsDelta / 60;
+    const allEntities = [...npcs, player];
+    allEntities.forEach(ent => ent.update(dt, simHoursDelta, allEntities));
+  }
+
+  drawWorld();
+
+  uiTimer += rawDt;
+  if (uiTimer >= 0.25) {
+    uiTimer = 0;
+    updateUI();
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+// ==========================================
+// 7. UI 업데이트 및 사용자 인터랙션
+// ==========================================
+function updateUI() {
+  document.getElementById('clockDisplay').textContent = `Day ${dayCount} | ${formatTime(simMinutes)}`;
+
+  // 선택된 캐릭터 상세 패널
+  if (selectedEntity) {
+    const e = selectedEntity;
+    let foodHtml = '';
+    if (e.lastFoodScores && e.lastFoodScores.length > 0) {
+      foodHtml = `
+        <div style="margin-top:8px; font-weight:bold; color:#fbbf24;">🍽️ 최근 식량 점수 계산 (욕구 × 광고 × 거리)</div>
+        <table class="score-table">
+          <tr><th>식량</th><th>욕구</th><th>광고</th><th>거리(점수)</th><th>총점</th></tr>
+          ${e.lastFoodScores.map((s, idx) => `
+            <tr style="${idx === 0 ? 'background:#1e3a8a; font-weight:bold;' : ''}">
+              <td>${s.food.name}</td>
+              <td>${s.need}</td>
+              <td>${s.ad}</td>
+              <td>${s.dist}px (${s.distScore})</td>
+              <td>${s.totalScore.toFixed(1)}</td>
+            </tr>
+          `).join('')}
+        </table>
+      `;
+    }
+
+    document.getElementById('selectedNpcDetail').innerHTML = `
+      <div class="card-header">
+        <span style="color:#38bdf8; font-size:14px;">🔍 ${e.name} (${e.job})</span>
+        <span class="badge" style="background:#334155;">${e.avoiding ? '⚠️ 예측 회피 중' : '정상 이동'}</span>
+      </div>
+      <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">특성: ${e.trait}</div>
+      <div class="grid-2">
+        <div>현재 행동: <b>${e.state}</b></div>
+        <div>배고픔: <b>${e.hunger.toFixed(0)} / 100</b></div>
+        <div>피로도: <b>${e.fatigue.toFixed(0)} / 100</b></div>
+        <div>직무욕구: <b>${e.jobDesire.toFixed(0)} / 100</b></div>
+      </div>
+      ${foodHtml}
+    `;
+  }
+
+  // 전체 NPC 리스트
+  document.getElementById('npcList').innerHTML = npcs.map(n => `
+    <div class="card" style="cursor:pointer; border-color:${selectedEntity === n ? '#38bdf8' : '#3b4252'}" onclick="selectEntityById(${n.id})">
+      <div class="card-header">
+        <span><span class="dot" style="background:${n.color}; margin-right:6px;"></span>${n.name} (${n.job})</span>
+        <span style="font-size:11px; color:#94a3b8;">수면 ${String(n.sleepStart).padStart(2,'0')}~${String(n.wakeUp).padStart(2,'0')}시</span>
+      </div>
+      <div style="font-size:12px; color:#fbbf24; margin-bottom:4px;">상태: ${n.state}</div>
+      <div style="font-size:11px; color:#94a3b8;">배고픔 (${n.hunger.toFixed(0)}%)</div>
+      <div class="bar-wrap"><div class="bar-fill" style="width:${n.hunger}%; background:${n.hunger > 58 ? '#ef4444' : '#22c55e'};"></div></div>
+    </div>
+  `).join('');
+
+  // 플레이어 & 퀘스트 탭
+  document.getElementById('playerStateBadge').textContent = player.questPhase;
+  document.getElementById('playerInfo').innerHTML = `
+    <div><b>현재 상태:</b> ${player.state}</div>
+    <div><b>진행 퀘스트:</b> ${player.activeQuest ? player.activeQuest.title + ' (' + player.activeQuest.issuer + ')' : '없음'}</div>
+    <div><b>보유 아이템:</b> ${player.carriedItem ? ITEM_NAMES[player.carriedItem] + ' ' + player.carriedAmount + '개' : '없음'}</div>
+    <div><b>누적 검증 완료 퀘스트:</b> <span style="color:#34d399; font-weight:bold;">${player.completedQuests}건</span></div>
+  `;
+
+  document.getElementById('questList').innerHTML = quests.length === 0
+    ? '<div style="color:#94a3b8; font-size:12px;">현재 등록된 퀘스트가 없습니다. (대장장이/약초꾼 재료 부족 시 자동 생성)</div>'
+    : quests.map(q => `
+      <div class="quest-item ${q.status === 'COMPLETED' ? 'quest-done' : ''}">
+        <div style="display:flex; justify-content:space-between; font-weight:bold;">
+          <span>#${q.id} ${q.title}</span>
+          <span class="badge" style="background:${q.status === 'COMPLETED' ? '#065f46' : q.status === 'IN_PROGRESS' ? '#0369a1' : '#b45309'}">${q.status}</span>
+        </div>
+        <div style="font-size:11.5px; color:#cbd5e1; margin-top:3px;">발주자: ${q.issuer} | ${q.desc}</div>
+      </div>
+    `).join('');
+
+  // 경제 & 로그 탭
+  document.getElementById('inventoryDisplay').innerHTML = `
+    <div>⛏️ 철괴: <b>${villageStock.iron}개</b></div>
+    <div>🪵 목재: <b>${villageStock.wood}개</b></div>
+    <div>🌿 약초: <b>${villageStock.herb}개</b></div>
+    <div>🌾 밀: <b>${villageStock.wheat}개</b></div>
+    <div>⚔️ 무기(생산품): <b>${villageStock.weapons}개</b></div>
+    <div>🧪 포션(생산품): <b>${villageStock.potions}개</b></div>
+    <div>🍖 식량 재고: <b>${villageStock.food}개</b></div>
+  `;
+
+  document.getElementById('logContainer').innerHTML = logs.map(l => `
+    <div class="log-entry"><span class="log-time">[${l.time}]</span>${l.msg}</div>
+  `).join('');
+}
+
+function selectEntityById(id) {
+  selectedEntity = [...npcs, player].find(e => e.id === id);
+  updateUI();
+}
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const all = [...npcs, player];
+  for (let ent of all) {
+    if (Math.hypot(ent.x - mx, ent.y - my) <= ent.radius + 10) {
+      selectedEntity = ent;
+      updateUI();
+      break;
+    }
+  }
+});
+
+function setSpeed(s) {
+  simSpeed = s;
+  ['btnPause', 'btn1x', 'btn3x', 'btn8x'].forEach(id => document.getElementById(id).classList.remove('active'));
+  if (s === 0) document.getElementById('btnPause').classList.add('active');
+  if (s === 1) document.getElementById('btn1x').classList.add('active');
+  if (s === 3) document.getElementById('btn3x').classList.add('active');
+  if (s === 8) document.getElementById('btn8x').classList.add('active');
+}
+
+function switchTab(tabId) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById(tabId).classList.add('active');
+}
+
+function triggerShortageEvent() {
+  villageStock.iron = 0;
+  villageStock.wood = 0;
+  villageStock.herb = 0;
+  addLog('⚡ [테스트 이벤트] 마을의 철괴, 목재, 약초 재고를 0으로 초기화했습니다!');
+}
+
+// 초기 로그 및 루프 시작
+addLog('🏘️ 마을 시뮬레이션이 시작되었습니다. 시간을 배속해 NPC 행동과 자동 퀘스트 검증을 관찰하세요.');
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
